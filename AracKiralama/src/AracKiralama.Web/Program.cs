@@ -14,7 +14,6 @@ using AracKiralama.Veri;
 using AracKiralama.Yardimcilar;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -51,14 +50,23 @@ builder.Services.AddDbContext<VeriTabani>(secenek =>
 builder.Services.AddIdentity<Kullanici, IdentityRole>(secenek =>
     {
         secenek.User.RequireUniqueEmail = true;
-        secenek.Password.RequiredLength = 6;
+        // Şifre: zorunlu karakter türü yok, "tahmin edilmesi zor" olması istenir → Yardimcilar/SifreGucu.cs
+        secenek.Password.RequiredLength = SifreGucu.EnAz;
+        secenek.Password.RequireDigit = false;
+        secenek.Password.RequireLowercase = false;
         secenek.Password.RequireNonAlphanumeric = false;
         secenek.Password.RequireUppercase = false;
+        // Aynı hesaba üst üste yanlış şifre: 8 denemeden sonra 10 dakika kilit (şifre deneme saldırısına karşı)
+        secenek.Lockout.MaxFailedAccessAttempts = 8;
+        secenek.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
     })
     .AddEntityFrameworkStores<VeriTabani>()
     .AddErrorDescriber<TurkceIdentityMesajlari>()
+    .AddPasswordValidator<SifreDenetimi>()
     .AddClaimsPrincipalFactory<KimlikFabrikasi>()   // geçici şifreyle girene "yeni şifre belirle" (Yardimcilar/SifreKontrolu.cs)
     .AddDefaultTokenProviders();
+// Dondurulan / şifresi değişen hesabın açık oturumu en geç 15 dakikada düşer (varsayılan 30; daha sık olursa Neon hiç uyumaz)
+builder.Services.Configure<SecurityStampValidatorOptions>(s => s.ValidationInterval = TimeSpan.FromMinutes(15));
 // "Şifremi unuttum" linki 2 saat geçerli (varsayılan 1 gün)
 builder.Services.Configure<DataProtectionTokenProviderOptions>(s => s.TokenLifespan = TimeSpan.FromHours(2));
 // E-posta gönderimi (şifre sıfırlama linki). Ayarları appsettings.json → "Eposta"; canlıda Render → Environment.
@@ -104,6 +112,12 @@ builder.Services.AddScoped<RaporServisi>();
 builder.Services.AddScoped<SozlesmeServisi>();
 builder.Services.AddScoped<GorselServisi>();
 builder.Services.AddHostedService<GecikmeKontrolu>();
+builder.Services.AddSingleton<VitrinAraclari>();        // giriş / kayıt sayfasında dönen araç fotoğrafları
+
+// CANLI DESTEK (sağ alttaki sohbet): asistan cevaplar, gerekirse Yönetim → Canlı Destek'teki kişi devralır
+builder.Services.AddSingleton<SohbetMerkezi>();         // "yeni mesaj var" haberi (bellekte; boş yoklamada veritabanına gidilmez)
+builder.Services.AddScoped<AsistanServisi>();           // soruyu anlayıp cevap hazırlar
+builder.Services.AddScoped<SohbetServisi>();            // görüşme ve mesaj kayıtları
 
 // YAPAY ZEKÂ ASİSTANI (Yönetim → Yapay Zekâ Asistanı): internetsiz, bilgisayardaki modelle çalışır.
 // Ayarları appsettings.json → "YapayZeka". Motor ve modeller: AracKiralama/yapay-zeka/ (BENI-OKU.md)
@@ -128,13 +142,7 @@ builder.Services.AddControllersWithViews(secenek =>
 builder.Services.Configure<WebEncoderOptions>(s => s.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All)); // "ş" → "&#x15F;" olmasın
 builder.Services.AddOpenApi();        // API dokümantasyonu (/swagger)
 builder.Services.AddHealthChecks();   // /health → sunucu ayakta mı?
-builder.Services.Configure<ForwardedHeadersOptions>(s =>
-{
-    // Render gibi sunucularda HTTPS önde çözülür; gerçek bilgi X-Forwarded-* başlıklarıyla gelir.
-    s.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    s.KnownIPNetworks.Clear();
-    s.KnownProxies.Clear();
-});
+builder.GuvenlikEkle();   // hız sınırı, CSRF, güvenli çerezler, gerçek ziyaretçi adresi (Yardimcilar/Guvenlik.cs)
 
 var app = builder.Build();
 Gorseller.Yukle(app.Environment.WebRootPath);   // kartlardaki küçük fotoğraf kopyaları (Yardimcilar/Gorseller.cs)
@@ -192,12 +200,25 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/AnaSayfa/Durum", "?kod={0}");   // 404 vb. için özel sayfa
 app.UseHttpsRedirection();
 app.UseRouting();
+app.UseRateLimiter();     // Yardimcilar/Guvenlik.cs
 app.UseAuthentication();
 app.UseSifreKontrolu();   // geçici şifreyle giren kişi önce yeni şifresini belirler
 app.UseAuthorization();
 
 app.MapStaticAssets();
 app.MapHealthChecks("/health");
+// API dokümantasyonu: bilgisayarda hep açık; canlıda sadece Ayarlar → Sunum → "API linkini göster" açıkken
+app.Use(async (istek, sonraki) =>
+{
+    var yol = istek.Request.Path;
+    if ((yol.StartsWithSegments("/swagger") || yol.StartsWithSegments("/openapi")) && !app.Environment.IsDevelopment()
+        && !istek.RequestServices.GetRequiredService<IcerikServisi>().Ayarlar.ApiLinkiniGoster)
+    {
+        istek.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await sonraki();
+});
 app.MapOpenApi();
 app.UseSwaggerUI(s => s.SwaggerEndpoint("/openapi/v1.json", "Araç Kiralama API"));
 

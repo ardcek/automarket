@@ -13,7 +13,7 @@
     var adminMi = User.IsInRole(Roller.Admin);
     var superMi = User.IsInRole(Roller.SuperAdmin);
     var benMiyim = User.FindFirstValue(ClaimTypes.NameIdentifier) == k.Id;
-    var donuk = k.LockoutEnd > DateTimeOffset.Now;
+    var donuk = k.Dondurulmus;
     var islemYapabilir = adminMi && !benMiyim && (superMi || rol != Roller.SuperAdmin);
     var donus = $"/Yonetim/Musteriler/Detay/{k.Id}";
 

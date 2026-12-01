@@ -6,10 +6,13 @@
 using AracKiralama.FormModelleri;
 using AracKiralama.Modeller;
 using AracKiralama.Servisler;
+using AracKiralama.Veri;
 using AracKiralama.Yardimcilar;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace AracKiralama.Controllers;
@@ -22,6 +25,9 @@ public class HesapController : TemelController
     private readonly IcerikServisi _icerik;
     private readonly MusteriBilgisiServisi _musteriBilgileri;
 
+    /// <summary>Var olmayan hesapta harcanacak süre için hazır bir hash (hiçbir şifreye uymaz).</summary>
+    private static readonly string BosHash = new PasswordHasher<Kullanici>().HashPassword(new Kullanici(), Guid.NewGuid().ToString());
+
     public HesapController(SignInManager<Kullanici> girisYonetici, UserManager<Kullanici> kullanicilar, SiteAyarlari ayarlar, IcerikServisi icerik,
         MusteriBilgisiServisi musteriBilgileri)
     {
@@ -33,9 +39,14 @@ public class HesapController : TemelController
     }
 
     [HttpGet]
-    public IActionResult Giris(string? donusAdresi) => View(new GirisFormu { DonusAdresi = donusAdresi });
+    public IActionResult Giris(string? donusAdresi)
+        => User.Identity?.IsAuthenticated == true ? Yonlendir(donusAdresi) : View(new GirisFormu { DonusAdresi = donusAdresi });
 
-    [HttpPost, ValidateAntiForgeryToken]
+    /// <summary>Zaten giriş yapmış kişi giriş / kayıt sayfasını açarsa: gitmek istediği yere ya da ana sayfaya.</summary>
+    private IActionResult Yonlendir(string? adres)
+        => !string.IsNullOrEmpty(adres) && Url.IsLocalUrl(adres) ? LocalRedirect(adres) : RedirectToAction("Index", "AnaSayfa");
+
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(Guvenlik.HesapSiniri)]
     public async Task<IActionResult> Giris(GirisFormu form)
     {
         if (!ModelState.IsValid) return View(form);
@@ -49,20 +60,30 @@ public class HesapController : TemelController
             return View(form);
         }
 
-        var sonuc = await _girisYonetici.PasswordSignInAsync(form.Eposta, form.Sifre, form.BeniHatirla, lockoutOnFailure: false);
-        if (sonuc.IsLockedOut)   // Yönetim → Müşteriler → kişi → "Hesabı dondur"
+        const string yanlis = "E-posta veya şifre hatalı.";
+        var kullanici = await _kullanicilar.FindByEmailAsync(form.Eposta);
+        if (kullanici == null)
         {
-            ModelState.AddModelError("", "Bu hesap dondurulmuş. Bilgi için bizimle iletişime geçin.");
+            // Olmayan hesapta da aynı süre harcansın: cevap süresinden "bu e-posta kayıtlı mı" anlaşılmasın
+            _kullanicilar.PasswordHasher.VerifyHashedPassword(new Kullanici(), BosHash, form.Sifre);
+            ModelState.AddModelError("", yanlis);
             return View(form);
         }
+        if (kullanici.Dondurulmus)   // Yönetim → Müşteriler → kişi → "Hesabı dondur". Şifreyi bilmeyen bunu öğrenemez.
+        {
+            ModelState.AddModelError("", await _kullanicilar.CheckPasswordAsync(kullanici, form.Sifre)
+                ? "Bu hesap dondurulmuş. Bilgi için bizimle iletişime geçin." : yanlis);
+            return View(form);
+        }
+        var sonuc = await _girisYonetici.PasswordSignInAsync(kullanici, form.Sifre, form.BeniHatirla, lockoutOnFailure: true);
         if (!sonuc.Succeeded)
         {
-            ModelState.AddModelError("", "E-posta veya şifre hatalı.");
+            ModelState.AddModelError("", sonuc.IsLockedOut
+                ? "Üst üste çok fazla yanlış deneme yapıldı. Güvenliğiniz için 10 dakika sonra tekrar deneyin ya da \"Şifremi unuttum\"u kullanın." : yanlis);
             return View(form);
         }
 
-        var kullanici = await _kullanicilar.FindByEmailAsync(form.Eposta);
-        kullanici!.SonGiris = DateTime.Now;
+        kullanici.SonGiris = DateTime.Now;
         await _kullanicilar.UpdateAsync(kullanici);
 
         // Admin geçici şifre verdiyse önce yeni şifre belirlenir (Yardimcilar/SifreKontrolu.cs)
@@ -77,10 +98,11 @@ public class HesapController : TemelController
 
     [HttpGet]
     public async Task<IActionResult> Kayit(string? donusAdresi)
-        => View(new KayitFormu { DonusAdresi = donusAdresi, Alanlar = await _musteriBilgileri.AlanlarAsync(sadeceKayit: true) });
+        => User.Identity?.IsAuthenticated == true ? Yonlendir(donusAdresi)
+            : View(new KayitFormu { DonusAdresi = donusAdresi, Alanlar = await _musteriBilgileri.AlanlarAsync(sadeceKayit: true) });
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Kayit(KayitFormu form)
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(Guvenlik.HesapSiniri)]
+    public async Task<IActionResult> Kayit(KayitFormu form, [FromServices] VeriTabani vt, [FromServices] ILogger<HesapController> log)
     {
         // Panelden eklenen sorular (Meslek vb.): ekranda tekrar gösterilmek ve kontrol edilmek için okunur
         form.Alanlar = await _musteriBilgileri.AlanlarAsync(sadeceKayit: true);
@@ -96,23 +118,45 @@ public class HesapController : TemelController
 
         var eposta = form.Eposta.Trim().ToLowerInvariant();   // "Ayse@Ornek.com " ile "ayse@ornek.com" aynı hesap sayılsın
         var kullanici = new Kullanici { UserName = eposta, Email = eposta, Ad = form.Ad.Trim(), Soyad = form.Soyad.Trim(), PhoneNumber = form.Telefon?.Trim() };
-        var sonuc = await _kullanicilar.CreateAsync(kullanici, form.Sifre);
-        if (!sonuc.Succeeded)
+        try
         {
-            // Hata, ilgili kutunun altında görünsün (e-posta zaten kayıtlı → e-posta kutusu, şifre kuralları → şifre kutusu)
-            foreach (var hata in sonuc.Errors)
+            // Hepsi ya da hiçbiri: hesap, rol, panel soruları ve onay kayıtları tek işlemde yazılır.
+            // Ortada bağlantı koparsa yarım hesap kalmaz; kişi aynı e-postayla rahatça tekrar dener.
+            await using var islem = await vt.Database.BeginTransactionAsync();
+            var sonuc = await _kullanicilar.CreateAsync(kullanici, form.Sifre);
+            if (sonuc.Succeeded) sonuc = await _kullanicilar.AddToRoleAsync(kullanici, Roller.Musteri);
+            if (!sonuc.Succeeded)
             {
-                if (hata.Code == "DuplicateUserName") continue;   // e-posta = kullanıcı adı; aynı hata iki kez yazılmasın
-                var alan = hata.Code.StartsWith("Password") ? nameof(form.Sifre) : hata.Code.Contains("Email") ? nameof(form.Eposta) : "";
-                ModelState.AddModelError(alan, hata.Description);
+                // Hata, ilgili kutunun altında görünsün (e-posta zaten kayıtlı → e-posta kutusu, şifre kuralları → şifre kutusu)
+                foreach (var hata in sonuc.Errors.DistinctBy(e => e.Description))
+                {
+                    if (hata.Code == "DuplicateUserName") continue;   // e-posta = kullanıcı adı; aynı hata iki kez yazılmasın
+                    var alan = hata.Code.StartsWith("Password") ? nameof(form.Sifre) : hata.Code.Contains("Email") ? nameof(form.Eposta) : "";
+                    ModelState.AddModelError(alan, hata.Description);
+                }
+                return View(form);
             }
+
+            // Cevaplar MusteriAlanDegerleri tablosuna yazılır (INSERT)
+            await _musteriBilgileri.KaydetAsync(kullanici.Id, form.Alanlar, form.Alan);
+            var ip = Guvenlik.IstemciIp(HttpContext);
+            foreach (var tur in new[] { OnayTuru.AydinlatmaOkundu, OnayTuru.KosulKabul })
+                vt.OnayKayitlari.Add(new OnayKaydi { KullaniciId = kullanici.Id, Tur = tur, Verildi = true, MetinSurumu = KvkkMetinleri.Surum, Ip = ip });
+            await vt.SaveChangesAsync();
+            await islem.CommitAsync();
+        }
+        catch (Exception hata) when (hata is DbUpdateException or System.Data.Common.DbException or TimeoutException)
+        {
+            // Aynı anda iki kayıt (çift tıklama / iki sekme) ya da veritabanına ulaşılamadı
+            log.LogError(hata, "Kayıt tamamlanamadı.");
+            vt.ChangeTracker.Clear();
+            var varMi = false;
+            try { varMi = await _kullanicilar.FindByEmailAsync(eposta) != null; } catch (Exception) { /* veritabanı hâlâ yok */ }
+            if (varMi) ModelState.AddModelError(nameof(form.Eposta), $"'{eposta}' adresiyle kayıtlı bir hesap zaten var. Giriş yapmayı deneyin.");
+            else ModelState.AddModelError("", "Şu anda kaydınızı tamamlayamadık. Yazdıklarınız duruyor; birkaç saniye sonra tekrar deneyin.");
             return View(form);
         }
-
-        // Cevaplar MusteriAlanDegerleri tablosuna yazılır (INSERT)
-        await _musteriBilgileri.KaydetAsync(kullanici.Id, form.Alanlar, form.Alan);
-        await _kullanicilar.AddToRoleAsync(kullanici, Roller.Musteri);
-        await _girisYonetici.SignInAsync(kullanici, isPersistent: true);
+        await _girisYonetici.SignInAsync(kullanici, isPersistent: false);   // kalıcı çerez sadece girişte "Beni hatırla" seçilirse (Çerez Politikası)
 
         // Rezervasyon için doğum tarihi / ehliyet bilgisi gerekli → profili tamamlamaya yönlendir
         Basarili("Hesabınız oluşturuldu! Rezervasyon yapabilmek için ehliyet bilgilerinizi tamamlayın.");
@@ -145,9 +189,9 @@ public class HesapController : TemelController
         return View(new SifremiUnuttumFormu());
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(Guvenlik.HesapSiniri)]
     public async Task<IActionResult> SifremiUnuttum(SifremiUnuttumFormu form, [FromServices] EpostaServisi eposta,
-        [FromServices] IWebHostEnvironment ortam, [FromServices] ILogger<HesapController> log, [FromServices] IMemoryCache bellek)
+        [FromServices] IWebHostEnvironment ortam, [FromServices] ILogger<HesapController> log, [FromServices] IMemoryCache bellek, [FromServices] IConfiguration ayar)
     {
         ViewBag.EpostaKapali = !eposta.Ayarli && !ortam.IsDevelopment();
         if (ViewBag.EpostaKapali) return RedirectToAction(nameof(SifremiUnuttum));
@@ -162,7 +206,11 @@ public class HesapController : TemelController
         {
             bellek.Set(bekleme, true, TimeSpan.FromMinutes(1));
             var kod = await _kullanicilar.GeneratePasswordResetTokenAsync(kullanici);
-            var link = Url.Action(nameof(SifreSifirla), "Hesap", new { eposta = kullanici.Email, kod }, Request.Scheme)!;
+            // Canlıda adres ayardan gelir (appsettings.Production.json → SiteAdresi): isteğin "Host" başlığı taklit edilip
+            // e-postadaki bağlantı başka bir siteye yönlendirilemesin.
+            var link = ayar["SiteAdresi"] is { Length: > 0 } site
+                ? site.TrimEnd('/') + Url.Action(nameof(SifreSifirla), "Hesap", new { eposta = kullanici.Email, kod })
+                : Url.Action(nameof(SifreSifirla), "Hesap", new { eposta = kullanici.Email, kod }, Request.Scheme)!;
             var gonderildi = await eposta.SifirlamaLinkiGonderAsync(kullanici.Email!, kullanici.Ad, link, _ayarlar.FirmaAdi);
             if (!gonderildi)
             {
@@ -182,7 +230,7 @@ public class HesapController : TemelController
         return View(new SifreSifirlaFormu { Eposta = eposta, Kod = kod });
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(Guvenlik.HesapSiniri)]
     public async Task<IActionResult> SifreSifirla(SifreSifirlaFormu form)
     {
         if (!ModelState.IsValid) return View(form);

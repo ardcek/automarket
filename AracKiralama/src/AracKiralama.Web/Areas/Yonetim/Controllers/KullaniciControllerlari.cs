@@ -222,7 +222,7 @@ public class PersonelController : YonetimController
     /// geçici şifreden farkı: admin şifreyi hiç görmez. E-posta ayarı yoksa uyarır (o zaman "Geçici şifre ver" kullanılır).
     /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> SifirlamaGonder(string id, [FromServices] EpostaServisi eposta, [FromServices] SiteAyarlari ayarlar)
+    public async Task<IActionResult> SifirlamaGonder(string id, [FromServices] EpostaServisi eposta, [FromServices] SiteAyarlari ayarlar, [FromServices] IConfiguration ayar)
     {
         var kullanici = await _kullanicilar.FindByIdAsync(id);
         var engel = kullanici == null ? "Kullanıcı bulunamadı." : await EngelAsync(kullanici);
@@ -230,7 +230,8 @@ public class PersonelController : YonetimController
         if (!eposta.Ayarli) { Hata("E-posta gönderimi ayarlı değil (Personel ve Roller → E-posta gönderimi). Bunun yerine geçici şifre verin."); return Geri(); }
 
         var kod = await _kullanicilar.GeneratePasswordResetTokenAsync(kullanici!);
-        var link = Url.Action("SifreSifirla", "Hesap", new { area = "", eposta = kullanici!.Email, kod }, Request.Scheme)!;
+        var yol = new { area = "", eposta = kullanici!.Email, kod };
+        var link = ayar["SiteAdresi"] is { Length: > 0 } site ? site.TrimEnd('/') + Url.Action("SifreSifirla", "Hesap", yol) : Url.Action("SifreSifirla", "Hesap", yol, Request.Scheme)!;
         if (await eposta.SifirlamaLinkiGonderAsync(kullanici.Email!, kullanici.Ad, link, ayarlar.FirmaAdi))
             Basarili($"Şifre sıfırlama bağlantısı {kullanici.Email} adresine gönderildi (2 saat geçerli).");
         else Hata($"E-posta gönderilemedi: {EpostaServisi.SonDeneme?.Mesaj}");
@@ -262,8 +263,8 @@ public class PersonelController : YonetimController
         var engel = kullanici == null ? "Kullanıcı bulunamadı." : await EngelAsync(kullanici);
         if (engel != null) { Hata(engel); return Geri(); }
 
-        var donukMu = await _kullanicilar.IsLockedOutAsync(kullanici!);
-        await _kullanicilar.SetLockoutEnabledAsync(kullanici!, true);
+        var donukMu = kullanici!.Dondurulmus;
+        await _kullanicilar.SetLockoutEnabledAsync(kullanici, true);
         await _kullanicilar.SetLockoutEndDateAsync(kullanici!, donukMu ? null : DateTimeOffset.MaxValue);
         if (!donukMu) await _kullanicilar.UpdateSecurityStampAsync(kullanici!);   // açık oturumu da kapansın
         Basarili(donukMu ? $"{kullanici!.TamAd} hesabı yeniden açıldı." : $"{kullanici!.TamAd} hesabı donduruldu; giriş yapamaz.");
@@ -300,12 +301,16 @@ public class PersonelController : YonetimController
         return !string.IsNullOrEmpty(donus) && Url.IsLocalUrl(donus) ? Redirect(donus) : RedirectToAction(nameof(Index));
     }
 
-    /// <summary>Okunması kolay geçici şifre: "kemr-4827" gibi (harf + rakam; şifre kurallarına uyar).</summary>
+    /// <summary>Okunması kolay geçici şifre: "kemr-4827-bzty" gibi (şifre gücü kuralına uyar: Yardimcilar/SifreGucu.cs).</summary>
     private static string GeciciSifreUret()
     {
         const string harfler = "abcdefghjkmnprstuvyz";   // birbirine benzeyen harfler (l, o, i) yok
-        var harf = string.Concat(Enumerable.Range(0, 4).Select(_ => harfler[System.Security.Cryptography.RandomNumberGenerator.GetInt32(harfler.Length)]));
-        return harf + "-" + System.Security.Cryptography.RandomNumberGenerator.GetInt32(1000, 10000);
+        string Harf() => string.Concat(Enumerable.Range(0, 4).Select(_ => harfler[System.Security.Cryptography.RandomNumberGenerator.GetInt32(harfler.Length)]));
+        while (true)
+        {
+            var sifre = $"{Harf()}-{System.Security.Cryptography.RandomNumberGenerator.GetInt32(1000, 10000)}-{Harf()}";
+            if (SifreGucu.Olc(sifre).Uygun) return sifre;   // rastgele "abcd-1234-abcd" gibi kolay bir şey çıkarsa yeniden üret
+        }
     }
 
     /// <summary>Bu kişinin yetkisi değiştirilebilir mi? Değilse sebebini döndürür.</summary>

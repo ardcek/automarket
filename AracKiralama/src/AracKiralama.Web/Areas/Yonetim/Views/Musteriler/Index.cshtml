@@ -32,7 +32,7 @@
                     <td>
                         <a href="/Yonetim/Musteriler/Detay/@k.Id" class="fw-semibold text-reset">@k.TamAd</a>
                         @if (k.KaraListede) { <span class="durum durum-reddedildi">Kara liste</span> }
-                        @if (k.LockoutEnd > DateTimeOffset.Now) { <span class="durum durum-reddedildi">Dondurulmuş</span> }
+                        @if (k.Dondurulmus) { <span class="durum durum-reddedildi">Dondurulmuş</span> }
                         <div class="small text-muted">@k.Email</div>
                     </td>
                     <td><span class="durum @(s.Rol == Roller.Musteri ? "durum-pasif" : s.Rol == Roller.SuperAdmin ? "durum-tamamlandi" : "durum-onaylandi")">@(s.Rol == Roller.Musteri ? "Müşteri" : Roller.Ad(s.Rol))</span></td>

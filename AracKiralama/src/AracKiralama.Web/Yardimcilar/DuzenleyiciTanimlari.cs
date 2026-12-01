@@ -52,7 +52,7 @@ public static class DuzenleyiciTanimlari
         new("menu", "Menü ve alt bilgi", "bi-layout-text-window", "Üst menü yazıları, sayfanın en altındaki bilgiler, firma adı, telefon, adres.",
             [("Ana sayfa", "/"), ("Araç listesi", "/Araclar")],
             [.. VarsayilanMetinler.Liste.Keys.Where(k => k.StartsWith("menu.") || k.StartsWith("altbilgi."))],
-            ["Genel"]),
+            ["Genel", "Canlı Destek", "KVKK"]),
 
         new("gorunum", "Renk ve görünüm", "bi-palette", "Ana renk, koyu alan rengi, köşe yuvarlaklığı, tema, logo ikonu.",
             [("Ana sayfa", "/"), ("Araç listesi", "/Araclar")],

@@ -477,3 +477,18 @@ Hoca "kodda nerede?" derse:
 | Yeni ayar panelde görünmüyor | `[Ayar(...)]` etiketi yok veya özellik `public` değil | Etiketi ve `{ get; set; }`'i kontrol edin |
 | `The process cannot access the file` | Site açıkken derlediniz | Siteyi `Ctrl + C` ile kapatıp tekrar deneyin |
 | Butona basınca JavaScript çalışmıyor | View'a `<script>` veya `onclick=` yazıldı (güvenlik politikası engeller) | Kodu `wwwroot/js/genel.js`'e yazın; `data-onay`, `data-otomatik-gonder` gibi hazır öznitelikleri kullanın |
+
+## Canlı destek, güvenlik ve KVKK (Aralık 2026)
+
+**Site asistanı ve canlı destek:** Sağ alttaki pencere (`Views/Shared/_Asistan.cshtml`, `wwwroot/js/asistan.js`, `css/asistan.css`) → `Controllers/SohbetController.cs` → `Servisler/Sohbet/`. `AsistanServisi` soruyu kelime köklerinden anlar (yapay zekâ yok); fiyat, yaş, depozito gibi bilgileri veritabanından okur; SSS sayfasına eklenen soruları da cevaplar. İki kez anlamazsa ya da "temsilci" denirse görüşme **Yönetim → Canlı Destek**'e düşer (Admin, Personel, Süper Admin). Yeni konu = `AsistanServisi.Konular`'a bir satır + `KonuCevabiAsync`'e bir `case`. Hazır metinler: **Yönetim → Canlı Destek → Düzenle** (`{isim}`, `{temsilci}`, `{marka}`...). Ad, marka, saatler: Ayarlar → Canlı Destek.
+Yeni mesaj haberi `SohbetMerkezi`'nde BELLEKTE durur; bekleyen istekler veritabanına gitmez (Neon kotası). 180 günden eski görüşmeleri `GecikmeKontrolu` siler.
+
+**Şifre kuralı:** `Yardimcilar/SifreGucu.cs` (sunucu) ve `wwwroot/js/sifre-gucu.js` (tarayıcı) aynı hesabı yapar. Zorunlu karakter türü yok; en az 8 karakter, sık kullanılan / kişisel bilgi içeren / kolay tahmin edilen şifre reddedilir. Kelime listesi değişirse ikisi birlikte değişmeli (test denetler).
+
+**Güvenlik:** `Yardimcilar/Guvenlik.cs` → hız sınırı (giriş / kayıt / sohbet), bütün POST'larda CSRF, güvenli çerezler, gerçek ziyaretçi adresi (Render'da `CF-Connecting-IP`). Hesap 8 yanlış denemeden sonra 10 dakika kilitlenir (dondurmadan farklı: `Kullanici.Dondurulmus`). SQL: sadece EF Core LINQ; `FromSqlRaw` / `ExecuteSqlRaw` eklenirse test kırılır. `/swagger` canlıda kapalıdır (Ayarlar → Sunum → "API linkini göster").
+
+**KVKK:** Başlangıç metinleri `Yardimcilar/KvkkMetinleri.cs`; açılışta bir kez Sayfalar tablosuna yazılır (`Veri/Guncellemeler.cs`), sonra panelden düzenlenir. Metin değişince `KvkkMetinleri.Surum` artırılır; kayıt sırasında okunan sürüm `OnayKayitlari`'na yazılır. Sayfa yazımı: `## başlık`, `- madde`, `| tablo |`, `!! kutu`, `**kalın**`, `[yazı](/adres)`.
+
+**Bir kez yapılan işler:** `Veri/Guncellemeler.cs` (yeni araçlar, hazır yanıtlar, KVKK sayfaları). Yapılan iş `SistemKayitlari`'na yazılır; panelden silinen şey geri gelmez.
+
+**Telefon menüsü ve küçük ekran:** `Views/Shared/_MobilMenu.cshtml` + `wwwroot/css/mobil.css` + `efektler.js` (1b). Giriş sayfasındaki dönen fotoğraflar: `Servisler/VitrinAraclari.cs`, `Views/Shared/_GirisAraclari.cshtml`.

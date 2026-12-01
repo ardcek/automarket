@@ -23,6 +23,8 @@
     <link rel="preload" href="~/lib/archivo/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="~/lib/archivo/archivo.css" />
     <link rel="stylesheet" href="~/css/vitrin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/mobil.css" asp-append-version="true" />
+    @if (a.AsistanGoster) { <link rel="stylesheet" href="~/css/asistan.css" asp-append-version="true" /> }
 </head>
 <body class="vitrin" data-imlec="@(a.OzelImlec ? "acik" : "kapali")">
     <header class="ust-menu @(saydamMenu ? "saydam-baslar" : "")">
@@ -34,7 +36,13 @@
                     <span class="logo-isaret"><i class="bi @a.LogoIkonu"></i></span>
                     @a.FirmaAdi <small>@a.Slogan</small>
                 </a>
-                <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-label="Menü"><i class="bi bi-list fs-3"></i></button>
+                @* Telefon / tablet: hesap kısayolu + hamburger (Views/Shared/_MobilMenu.cshtml açılır) *@
+                <div class="mobil-ust d-lg-none">
+                    <a class="mobil-hesap" href="@(User.Identity?.IsAuthenticated == true ? "/Profil" : "/Hesap/Giris")" aria-label="@(User.Identity?.IsAuthenticated == true ? Icerik.Metin("menu.hesabim") : Icerik.Metin("menu.giris"))">
+                        @if (User.Identity?.IsAuthenticated == true) { <span class="avatar">@User.Identity.Name?[..1].ToUpperInvariant()</span> } else { <i class="bi bi-person"></i> }
+                    </a>
+                    <button class="hamburger" type="button" data-mobil-menu-ac aria-controls="mobil-menu" aria-expanded="false" aria-label="Menüyü aç"><span aria-hidden="true"><i></i><i></i><i></i></span></button>
+                </div>
 
                 <div class="collapse navbar-collapse" id="menu">
                     <ul class="navbar-nav mx-auto gap-lg-1 mt-3 mt-lg-0">
@@ -113,11 +121,14 @@
 
     <partial name="_AltBilgi" />
     <partial name="_Bildirim" />
+    <partial name="_MobilMenu" />
+    @if (a.AsistanGoster) { <partial name="_Asistan" /> }
 
     @* jQuery burada yüklenmez (sayfalar hafif olsun); sadece form doğrulaması olan sayfalarda _FormDogrulama yükler. *@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/genel.js" asp-append-version="true"></script>
     <script src="~/js/efektler.js" asp-append-version="true"></script>
+    @if (a.AsistanGoster) { <script src="~/js/asistan.js" asp-append-version="true" defer></script> }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

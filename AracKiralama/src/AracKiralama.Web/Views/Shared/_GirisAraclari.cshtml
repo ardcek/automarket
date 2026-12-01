@@ -1,0 +1,26 @@
+@* GİRİŞ / KAYIT FOTOĞRAFLARI: filodan seçilen araçlar yumuşakça değişir (efektler.js → data-slayt).
+   İlk fotoğraf hemen, diğerleri sırası gelince yüklenir. "Hareketi azalt" açıksa tek fotoğraf kalır.
+   Telefonda formun üstünde kısa bir şerit olur (vitrin.css → "Giriş fotoğrafları"). *@
+@inject VitrinAraclari Vitrin
+@{ var araclar = await Vitrin.GetirAsync(); }
+@if (araclar.Count > 0)
+{
+    <div class="giris-slayt" data-slayt="6500">
+        @for (var i = 0; i < araclar.Count; i++)
+        {
+            var a = araclar[i];
+            <figure class="kare @(i == 0 ? "aktif" : "")">
+                @if (i == 0)
+                {
+                    <img src="@a.Gorsel" srcset="@Gorseller.Secenekler(a.Gorsel)" sizes="(max-width: 991px) 100vw, 52vw" alt="" fetchpriority="high" />
+                }
+                else
+                {
+                    <img data-src="@a.Gorsel" data-srcset="@Gorseller.Secenekler(a.Gorsel)" sizes="(max-width: 991px) 100vw, 52vw" alt="" />
+                }
+                <figcaption><a href="/Araclar/Detay/@a.Id"><b>@a.Ad</b><span>@Bicim.Para(a.GunlukFiyat) / gün <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a></figcaption>
+            </figure>
+        }
+        <div class="slayt-noktalar" aria-hidden="true">@for (var i = 0; i < araclar.Count; i++) { <i class="@(i == 0 ? "aktif" : "")"></i> }</div>
+    </div>
+}

@@ -10,7 +10,10 @@
         <div class="col-md-6"><label asp-for="Ad" class="form-label"></label><input asp-for="Ad" class="form-control" /><span asp-validation-for="Ad"></span></div>
         <div class="col-md-6"><label asp-for="Soyad" class="form-label"></label><input asp-for="Soyad" class="form-control" /><span asp-validation-for="Soyad"></span></div>
         <div class="col-12"><label asp-for="Eposta" class="form-label"></label><input asp-for="Eposta" type="email" class="form-control" autocomplete="off" /><span asp-validation-for="Eposta"></span></div>
-        <div class="col-md-6"><label asp-for="Sifre" class="form-label"></label><input asp-for="Sifre" type="text" class="form-control" autocomplete="off" /><span asp-validation-for="Sifre"></span><div class="form-text">Harf ve rakam içersin. Kişi ilk girişte değiştirecek.</div></div>
+        <div class="col-md-6"><label asp-for="Sifre" class="form-label"></label><input asp-for="Sifre" type="text" class="form-control" autocomplete="off" /><span asp-validation-for="Sifre"></span>
+            <div class="sifre-gucu" data-sifre-gucu="#Sifre" data-kisisel="#Ad,#Soyad,#Eposta" aria-live="polite"><span class="cubuk" aria-hidden="true"><i></i><i></i><i></i><i></i></span><small>En az 8 karakter</small></div>
+            <button type="button" class="sifre-oner" data-sifre-oner="#Sifre"><i class="bi bi-magic"></i>Güçlü şifre öner</button>
+            <div class="form-text">Kişi ilk girişte kendi şifresini belirleyecek.</div></div>
         <div class="col-md-6"><label asp-for="Rol" class="form-label"></label>
             <select asp-for="Rol" class="form-select">
                 <option value="@Roller.Musteri">Müşteri</option>
@@ -20,4 +23,4 @@
     </div>
     <div class="card-body border-top text-end"><a href="/Yonetim/Musteriler" class="btn btn-sade">Vazgeç</a> <button class="btn btn-primary">Oluştur</button></div>
 </form>
-@section Scripts { <partial name="_FormDogrulama" /> }
+@section Scripts { <partial name="_FormDogrulama" /> <script src="~/js/sifre-gucu.js" asp-append-version="true"></script> }

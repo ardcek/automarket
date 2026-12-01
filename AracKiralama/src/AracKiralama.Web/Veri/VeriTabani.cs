@@ -49,6 +49,13 @@ public class VeriTabani : IdentityDbContext<Kullanici>   // Identity: kullanıc�
     public DbSet<Metin> Metinler => Set<Metin>();
     public DbSet<Gorsel> Gorseller => Set<Gorsel>();
 
+    // ---- Canlı destek, hazır yanıtlar, onay kayıtları (Modeller/Sohbet.cs) ----
+    public DbSet<SohbetGorusmesi> SohbetGorusmeleri => Set<SohbetGorusmesi>();
+    public DbSet<SohbetMesaji> SohbetMesajlari => Set<SohbetMesaji>();
+    public DbSet<HazirYanit> HazirYanitlar => Set<HazirYanit>();
+    public DbSet<OnayKaydi> OnayKayitlari => Set<OnayKaydi>();
+    public DbSet<SistemKaydi> SistemKayitlari => Set<SistemKaydi>();
+
     // ---- Oturum / form güvenlik anahtarları (sadece canlı sitede kullanılır: Veri/AnahtarDeposu.cs) ----
     public DbSet<GuvenlikAnahtari> GuvenlikAnahtarlari => Set<GuvenlikAnahtari>();
 
@@ -106,6 +113,15 @@ public class VeriTabani : IdentityDbContext<Kullanici>   // Identity: kullanıc�
         model.Entity<Kampanya>().HasOne(k => k.MusteriAlani).WithMany().HasForeignKey(k => k.MusteriAlanId).OnDelete(DeleteBehavior.SetNull);
         model.Entity<Kampanya>().HasOne(k => k.Kategori).WithMany().HasForeignKey(k => k.KategoriId).OnDelete(DeleteBehavior.SetNull);
         model.Entity<Kampanya>().HasOne(k => k.Marka).WithMany().HasForeignKey(k => k.MarkaId).OnDelete(DeleteBehavior.SetNull);
+        // Sohbet: üye silinirse sohbeti kalır ama kişiye bağı kopar; görüşme silinirse mesajları da silinir.
+        model.Entity<SohbetGorusmesi>().HasIndex(s => s.AnahtarOzeti).IsUnique();
+        model.Entity<SohbetGorusmesi>().HasIndex(s => new { s.Durum, s.SonMesajTarihi });
+        model.Entity<SohbetGorusmesi>().Ignore(s => s.GorunenAd);
+        model.Entity<SohbetGorusmesi>().HasOne(s => s.Kullanici).WithMany().HasForeignKey(s => s.KullaniciId).OnDelete(DeleteBehavior.SetNull);
+        model.Entity<SohbetGorusmesi>().HasOne(s => s.Ustlenen).WithMany().HasForeignKey(s => s.UstlenenId).OnDelete(DeleteBehavior.SetNull);
+        model.Entity<SohbetMesaji>().HasOne(m => m.Gorusme).WithMany(g => g.Mesajlar).HasForeignKey(m => m.GorusmeId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<OnayKaydi>().HasOne(o => o.Kullanici).WithMany().HasForeignKey(o => o.KullaniciId).OnDelete(DeleteBehavior.Cascade);
+
         model.Entity<Kampanya>().HasOne(k => k.AracOzelligi).WithMany().HasForeignKey(k => k.AracOzellikId).OnDelete(DeleteBehavior.SetNull);
     }
 }

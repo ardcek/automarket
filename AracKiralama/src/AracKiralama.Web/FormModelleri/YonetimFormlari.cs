@@ -74,7 +74,7 @@ public class PersonelFormu
     [Display(Name = "Ad"), Required(ErrorMessage = "Ad zorunludur.")] public string Ad { get; set; } = "";
     [Display(Name = "Soyad"), Required(ErrorMessage = "Soyad zorunludur.")] public string Soyad { get; set; } = "";
     [Display(Name = "E-posta"), Required(ErrorMessage = "E-posta zorunludur."), EmailAddress] public string Eposta { get; set; } = "";
-    [Display(Name = "Geçici şifre"), Required(ErrorMessage = "Şifre zorunludur."), MinLength(6, ErrorMessage = "En az 6 karakter.")] public string Sifre { get; set; } = "";
+    [Display(Name = "Geçici şifre"), Required(ErrorMessage = "Şifre zorunludur."), MaxLength(128)] public string Sifre { get; set; } = "";
     [Display(Name = "Rol")] public string Rol { get; set; } = Roller.Personel;
 }
 

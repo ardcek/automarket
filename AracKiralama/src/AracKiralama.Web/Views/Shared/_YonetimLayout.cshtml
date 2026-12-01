@@ -10,6 +10,7 @@
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var superMi = User.IsInRole(Roller.SuperAdmin);
     var adminMi = User.IsInRole(Roller.Admin);   // süper admin de Admin sayılır
+    var bekleyenDestek = VeriTabani.SohbetGorusmeleri.Count(g => g.Durum == SohbetDurumu.Bekliyor);
     var bekleyenTalep = VeriTabani.Rezervasyonlar.Count(r => r.Durum == RezervasyonDurumu.OnayBekliyor);
 }
 @functions {
@@ -18,7 +19,7 @@
     {
         var aktif = controller == aktifController ? "aktif" : "";
         var rozetHtml = rozet > 0 ? $"<span class=\"badge rounded-pill text-bg-warning\">{rozet}</span>" : "";
-        return new Microsoft.AspNetCore.Html.HtmlString($"<a class=\"{aktif}\" href=\"/Yonetim/{controller}\"><i class=\"bi {ikon}\"></i>{Bicim.Guvenli(yazi)}{rozetHtml}</a>");
+        return new Microsoft.AspNetCore.Html.HtmlString($"<a class=\"{aktif}\" href=\"/Yonetim/{controller}\"><i class=\"bi {ikon}\"></i>{Bicim.Guvenli(yazi)}{rozetHtml}</a>".Replace("<a ", controller == "Destek" ? "<a data-destek-rozet " : "<a "));
     }
 }
 <!DOCTYPE html>
@@ -48,6 +49,7 @@
                     }
 
                     <div class="grup">Operasyon</div>
+                    @Menu("Destek", "bi-chat-dots", "Canlı Destek", controller, bekleyenDestek)
                     @Menu("Takvim", "bi-calendar3-range", "Doluluk Takvimi", controller)
                     @Menu("Rezervasyonlar", "bi-journal-check", "Rezervasyonlar", controller, bekleyenTalep)
                     @Menu("Bakim", "bi-tools", "Bakım", controller)
@@ -94,6 +96,7 @@
                 </form>
                 <div class="ms-auto d-flex gap-2">
                     <button class="btn btn-sade btn-ikon" type="button" data-tema-degistir aria-label="Tema"><i class="bi bi-moon-stars"></i></button>
+                    <a href="/Yonetim/Destek" class="btn btn-sade btn-ikon position-relative" data-destek-zil aria-label="Canlı destek"><i class="bi bi-chat-dots"></i></a>
                     <a href="/" class="btn btn-sade d-none d-sm-inline-flex" target="_blank"><i class="bi bi-box-arrow-up-right me-2"></i>Siteyi aç</a>
                 </div>
             </header>
@@ -105,6 +108,7 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/genel.js" asp-append-version="true"></script>
+    <script src="~/js/destek-rozet.js" asp-append-version="true"></script>
     @{ ViewData["jQueryYuklu"] = true; }   @* _FormDogrulama jQuery'yi ikinci kez yüklemesin *@
     @await RenderSectionAsync("Scripts", required: false)
 </body>

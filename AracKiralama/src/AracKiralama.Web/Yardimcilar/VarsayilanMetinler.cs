@@ -142,7 +142,7 @@ public static class VarsayilanMetinler
         ["hesap.kayit-madde1"] = "Üyelik ücretsiz, kart bilgisi istenmez",
         ["hesap.kayit-madde2"] = "Fiyatın tamamı baştan belli, gizli ücret yok",
         ["hesap.kayit-madde3"] = "Alışa {saat} saat kalana kadar ücretsiz iptal",
-        ["hesap.kayit-alt-not"] = "Bilgileriniz yalnızca kiralama için kullanılır, kimseyle paylaşılmaz.",
+        ["hesap.kayit-alt-not"] = "Bilgileriniz kiralama için kullanılır; satılmaz, reklam için paylaşılmaz.",
         ["hesap.unuttum-baslik"] = "Şifrenizi mi unuttunuz?",
         ["hesap.unuttum-metin"] = "Üye olurken kullandığınız e-postayı yazın; şifrenizi yenilemeniz için bir bağlantı gönderelim.",
         ["hesap.sifirla-baslik"] = "Yeni şifrenizi belirleyin",

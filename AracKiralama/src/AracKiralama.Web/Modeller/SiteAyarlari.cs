@@ -97,6 +97,18 @@ public class SiteAyarlari
     [Ayar("Rezervasyon", "Talepler otomatik onaylansın", Aciklama = "Açıksa müşteri talebi personel onayı beklemeden 'Onaylandı' olur")] public bool OtomatikOnay { get; set; }
     [Ayar("Rezervasyon", "En uzun kiralama (gün)")] public int EnUzunKiralama { get; set; } = 90;
 
+    // ---------------- CANLI DESTEK ----------------
+    [Ayar("Canlı Destek", "Asistanı göster", Aciklama = "Sitenin sağ altındaki sohbet. Asistan cevaplayamazsa konuşma Yönetim → Canlı Destek'e düşer.")]
+    public bool AsistanGoster { get; set; } = true;
+    [Ayar("Canlı Destek", "Asistanın adı")] public string AsistanAdi { get; set; } = "Deniz";
+    [Ayar("Canlı Destek", "Sohbette kullanılan marka adı")] public string DestekMarkasi { get; set; } = "Automarket";
+    [Ayar("Canlı Destek", "Temsilciler kaçta başlar", Aciklama = "0-23 arası saat. Bu saatlerin dışında temsilci bekletilmez; mesaj bırakılır.")] public int DestekBaslangicSaati { get; set; } = 8;
+    [Ayar("Canlı Destek", "Temsilciler kaçta biter", Aciklama = "1-24 arası saat")] public int DestekBitisSaati { get; set; } = 24;
+
+    // ---------------- KVKK ----------------
+    [Ayar("KVKK", "Veri sorumlusunun unvanı", Aciklama = "Aydınlatma metinlerinde görünür. Boşsa firma adı + slogan kullanılır.")]
+    public string VeriSorumlusuUnvani { get; set; } = "";
+
     // ---------------- SUNUM (hocanın gördüğü site) ----------------
     // Üye girişi ve kaydı varsayılan olarak AÇIK. "Temsili" sunum için (müşteri giriş / kayıt yapamasın)
     // Yönetim → Ayarlar → Sunum'dan tek tıkla kapatılır.

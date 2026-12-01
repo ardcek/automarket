@@ -2,7 +2,8 @@
    - Yazılar: Yönetim → Site Düzenleyici → "Giriş ve kayıt" (hesap.kayit-...)
    - Üyelik aç/kapa: Yönetim → Ayarlar → Sunum → "Yeni üye kaydı açık". Kapalıyken üstte uyarı çıkar, buton pasif olur.
    - Panelden eklenen sorular (Meslek vb.): Yönetim → Müşteri Bilgileri → "Kayıt formunda sor"
-   - Davranışlar wwwroot/js/genel.js'te: data-sifre-goster (göster/gizle), data-sifre-gucu (güç çubuğu),
+   - Davranışlar wwwroot/js/genel.js'te: data-sifre-goster (göster/gizle), data-sifre-gucu (güç çubuğu: sifre-gucu.js),
+     data-taslak (yazılanlar sekmede saklanır, şifre hariç), data-eposta-kontrol (yazım hatası önerisi),
      data-telefon (yazarken 0532 123 45 67 biçimi), data-yukleniyor (gönderirken buton "oluşturuluyor..." olur) *@
 @model KayitFormu
 @{
@@ -10,6 +11,7 @@
     var a = Icerik.Ayarlar;
     var kayitAcik = a.UyeKaydiAcik;
     var kvkkYayinda = Icerik.Sayfalar.Any(s => s.Adres == "kvkk");   // KVKK sayfası kapalıysa link yerine düz yazı
+    var kosulYayinda = Icerik.Sayfalar.Any(s => s.Adres == "kiralama-kosullari");
     var maddeler = new[]
     {
         ("bi-gift", Icerik.Metin("hesap.kayit-madde1")),
@@ -19,6 +21,7 @@
 }
 <div class="giris-sayfasi">
     <div class="giris-yan">
+        <partial name="_GirisAraclari" />
         <h2 data-giris style="--i:1">@Icerik.Metin("hesap.kayit-yan-baslik")</h2>
         <p class="opacity-75" data-giris style="--i:2">@Icerik.Metin("hesap.kayit-yan-metin")</p>
         <ul class="guven-listesi" data-giris style="--i:3">
@@ -40,7 +43,7 @@
                 </div>
             }
 
-            <form asp-action="Kayit" method="post" class="row g-3" data-yukleniyor="Hesabınız oluşturuluyor…">
+            <form asp-action="Kayit" method="post" class="row g-3" data-yukleniyor="Hesabınız oluşturuluyor…" data-taslak="kayit">
                 <input type="hidden" asp-for="DonusAdresi" />
                 <div asp-validation-summary="ModelOnly" class="hata-ozeti col-12" role="alert"></div>
 
@@ -56,7 +59,7 @@
                 </div>
                 <div class="col-12">
                     <label asp-for="Eposta" class="form-label"></label>
-                    <input asp-for="Eposta" type="email" class="form-control" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="ornek@eposta.com" />
+                    <input asp-for="Eposta" type="email" class="form-control" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="ornek@eposta.com" data-eposta-kontrol />
                     <span asp-validation-for="Eposta"></span>
                 </div>
                 <div class="col-12">
@@ -67,31 +70,42 @@
                 <div class="col-12">
                     <label asp-for="Sifre" class="form-label"></label>
                     <div class="sifre-kutusu">
-                        <input asp-for="Sifre" class="form-control" autocomplete="new-password" aria-describedby="sifre-gucu" />
+                        <input asp-for="Sifre" class="form-control" autocomplete="new-password" maxlength="128" aria-describedby="sifre-gucu" />
                         <button type="button" class="sifre-goster" data-sifre-goster aria-label="Şifreyi göster" aria-pressed="false"><i class="bi bi-eye"></i></button>
                     </div>
-                    <div class="sifre-gucu" id="sifre-gucu" data-sifre-gucu="#Sifre" aria-live="polite">
+                    <div class="sifre-gucu" id="sifre-gucu" data-sifre-gucu="#Sifre" data-kisisel="#Ad,#Soyad,#Eposta" aria-live="polite">
                         <span class="cubuk" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                        <small>En az 6 karakter</small>
+                        <small>Güçlü bir şifre seçin: en az 8 karakter. Büyük harf, rakam ya da sembol şart değil.</small>
                     </div>
+                    <button type="button" class="sifre-oner" data-sifre-oner="#Sifre"><i class="bi bi-magic"></i>Güçlü şifre öner</button>
                     <span asp-validation-for="Sifre"></span>
                 </div>
 
                 @* Panelden eklenen sorular (Yönetim → Müşteri Bilgileri → "Kayıt formunda sor") *@
                 <partial name="_MusteriAlanlari" model="(Model.Alanlar, Model.Alan)" />
 
-                <div class="col-12">
+                @* Aydınlatma metni "okunur" (onaylanmaz), koşullar "kabul edilir": ikisi ayrı beyan (Kurul'un 2026/347 ilke kararı).
+                   "required" + data-msg-required: tarayıcıdaki doğrulama işaretsiz kutuyu yakalar
+                   (ASP.NET'in data-val-required'ı onay kutularını bilerek atlar). Sunucu da [Range] ile kontrol eder. *@
+                <div class="col-12 beyanlar">
                     <div class="form-check">
-                        @* "required" + data-msg-required: tarayıcıdaki doğrulama işaretsiz kutuyu yakalar
-                           (ASP.NET'in data-val-required'ı onay kutularını bilerek atlar). Sunucu da [Range] ile kontrol eder. *@
-                        <input type="checkbox" name="KvkkOnay" id="KvkkOnay" value="true" class="form-check-input" checked="@Model.KvkkOnay"
-                               required data-msg-required="KVKK aydınlatma metnini onaylamalısınız." />
-                        <label for="KvkkOnay" class="form-check-label small">
-                            @if (kvkkYayinda) { <a href="/Sayfa/kvkk" target="_blank">KVKK aydınlatma metnini</a> } else { <span>KVKK aydınlatma metnini</span> }
-                            okudum, kabul ediyorum.
+                        <input type="checkbox" name="KvkkOkudum" id="KvkkOkudum" value="true" class="form-check-input" checked="@Model.KvkkOkudum"
+                               required data-msg-required="Devam etmek için aydınlatma metnini okuduğunuzu işaretleyin." />
+                        <label for="KvkkOkudum" class="form-check-label small">
+                            @if (kvkkYayinda) { <a href="/Sayfa/kvkk" target="_blank">KVKK Aydınlatma Metni'ni</a> } else { <span>KVKK Aydınlatma Metni'ni</span> }
+                            okudum ve anladım.
                         </label>
                     </div>
-                    <span asp-validation-for="KvkkOnay"></span>
+                    <span asp-validation-for="KvkkOkudum"></span>
+                    <div class="form-check">
+                        <input type="checkbox" name="KosulKabul" id="KosulKabul" value="true" class="form-check-input" checked="@Model.KosulKabul"
+                               required data-msg-required="Devam etmek için kiralama koşullarını kabul edin." />
+                        <label for="KosulKabul" class="form-check-label small">
+                            @if (kosulYayinda) { <a href="/Sayfa/kiralama-kosullari" target="_blank">Kiralama Koşulları'nı</a> } else { <span>Kiralama Koşulları'nı</span> }
+                            kabul ediyorum.
+                        </label>
+                    </div>
+                    <span asp-validation-for="KosulKabul"></span>
                 </div>
 
                 <div class="col-12">
@@ -106,4 +120,4 @@
         </div>
     </div>
 </div>
-@section Scripts { <partial name="_FormDogrulama" /> }
+@section Scripts { <script src="~/js/sifre-gucu.js" asp-append-version="true"></script> <partial name="_FormDogrulama" /> }

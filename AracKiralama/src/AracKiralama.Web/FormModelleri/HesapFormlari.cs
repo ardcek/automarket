@@ -11,10 +11,10 @@ namespace AracKiralama.FormModelleri;
 
 public class GirisFormu
 {
-    [Display(Name = "E-posta"), Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz.")]
+    [Display(Name = "E-posta"), Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), MaxLength(120)]
     public string Eposta { get; set; } = "";
 
-    [Display(Name = "Şifre"), Required(ErrorMessage = "Şifre zorunludur."), DataType(DataType.Password)]
+    [Display(Name = "Şifre"), Required(ErrorMessage = "Şifre zorunludur."), DataType(DataType.Password), MaxLength(128)]
     public string Sifre { get; set; } = "";
 
     [Display(Name = "Beni hatırla")] public bool BeniHatirla { get; set; } = true;
@@ -26,17 +26,22 @@ public class KayitFormu
     [Display(Name = "Ad"), Required(ErrorMessage = "Ad zorunludur."), MaxLength(50)] public string Ad { get; set; } = "";
     [Display(Name = "Soyad"), Required(ErrorMessage = "Soyad zorunludur."), MaxLength(50)] public string Soyad { get; set; } = "";
 
-    [Display(Name = "E-posta"), Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz.")]
+    [Display(Name = "E-posta"), Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), MaxLength(120)]
     public string Eposta { get; set; } = "";
 
-    [Display(Name = "Telefon"), Phone(ErrorMessage = "Geçerli bir telefon giriniz.")] public string? Telefon { get; set; }
+    [Display(Name = "Telefon"), Phone(ErrorMessage = "Geçerli bir telefon giriniz."), MaxLength(20)] public string? Telefon { get; set; }
 
+    // Şifre kuralı: Yardimcilar/SifreGucu.cs (zorunlu karakter türü yok, tahmin edilmesi zor olmalı).
     // "Şifre (tekrar)" kutusu yok: yerine şifreyi göster/gizle düğmesi var (yazım hatası görülerek düzeltilir).
-    [Display(Name = "Şifre"), Required(ErrorMessage = "Şifre zorunludur."), DataType(DataType.Password), MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+    [Display(Name = "Şifre"), Required(ErrorMessage = "Şifre zorunludur."), DataType(DataType.Password), MaxLength(128)]
     public string Sifre { get; set; } = "";
 
-    [Range(typeof(bool), "true", "true", ErrorMessage = "KVKK aydınlatma metnini onaylamalısınız.")]
-    public bool KvkkOnay { get; set; }
+    // Aydınlatma metni "onaylanmaz", okunur (KVKK m.10 bilgilendirme yükümlülüğüdür); sözleşme ise kabul edilir.
+    // Açık rıza istenmez (Sayfa/acik-riza): site kampanya iletisi göndermez.
+    [Range(typeof(bool), "true", "true", ErrorMessage = "Devam etmek için aydınlatma metnini okuduğunuzu işaretleyin.")]
+    public bool KvkkOkudum { get; set; }
+    [Range(typeof(bool), "true", "true", ErrorMessage = "Devam etmek için kiralama koşullarını kabul edin.")]
+    public bool KosulKabul { get; set; }
 
     public string? DonusAdresi { get; set; }
 
@@ -50,7 +55,7 @@ public class KayitFormu
 /// <summary>"Şifremi unuttum": e-posta yazılır, sıfırlama linki gönderilir.</summary>
 public class SifremiUnuttumFormu
 {
-    [Display(Name = "E-posta"), Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz.")]
+    [Display(Name = "E-posta"), Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), MaxLength(120)]
     public string Eposta { get; set; } = "";
 }
 
@@ -59,14 +64,14 @@ public class SifreSifirlaFormu
 {
     public string Eposta { get; set; } = "";
     public string Kod { get; set; } = "";
-    [Display(Name = "Yeni şifre"), Required(ErrorMessage = "Şifre zorunludur."), DataType(DataType.Password), MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+    [Display(Name = "Yeni şifre"), Required(ErrorMessage = "Şifre zorunludur."), DataType(DataType.Password), MaxLength(128)]
     public string Sifre { get; set; } = "";
 }
 
 /// <summary>Geçici şifreyle ilk giriş: kişi kendi şifresini belirler (mevcut şifre sorulmaz, zaten az önce girdi).</summary>
 public class YeniSifreFormu
 {
-    [Display(Name = "Yeni şifre"), Required(ErrorMessage = "Şifre zorunludur."), DataType(DataType.Password), MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+    [Display(Name = "Yeni şifre"), Required(ErrorMessage = "Şifre zorunludur."), DataType(DataType.Password), MaxLength(128)]
     public string Sifre { get; set; } = "";
 }
 
@@ -75,7 +80,7 @@ public class SifreDegistirFormu
 {
     [Display(Name = "Şu anki şifre"), Required(ErrorMessage = "Şu anki şifrenizi giriniz."), DataType(DataType.Password)]
     public string MevcutSifre { get; set; } = "";
-    [Display(Name = "Yeni şifre"), Required(ErrorMessage = "Yeni şifre zorunludur."), DataType(DataType.Password), MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+    [Display(Name = "Yeni şifre"), Required(ErrorMessage = "Yeni şifre zorunludur."), DataType(DataType.Password), MaxLength(128)]
     public string YeniSifre { get; set; } = "";
 }
 

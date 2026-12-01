@@ -53,6 +53,7 @@ public class FiyatCevabi
 }
 
 [ApiController]
+[IgnoreAntiforgeryToken]   // sadece okuma / hesaplama yapar, hiçbir şey kaydetmez
 [Route("api")]
 public class ApiController : ControllerBase
 {

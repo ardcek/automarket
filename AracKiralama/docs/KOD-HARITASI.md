@@ -232,6 +232,10 @@ Adres kalıbı: `/{Controller}/{Aksiyon}/{id}`. Yönetim panelinde başına `/Yo
 | `/Yonetim/Rezervasyonlar/TeslimEt/{id}` · `IadeAl/{id}` | `Areas/Yonetim/Controllers/RezervasyonControllerlari.cs` | `TeslimEt` / `IadeAl` | km kutusu "82.450" yazılır (`Yardimcilar/KmBaglayici.cs`, `genel.js` → data-km); teslimdekinden az km girilemez |
 | `/Yonetim/Ozellikler/Ekle?sablon=klima` | `Areas/Yonetim/Controllers/OzelliklerController.cs` | `Ekle` | şablonlar: `Yardimcilar/OzellikSablonlari.cs`; araçların değerleri kaydedince `Yardimcilar/AracKatalogu.cs`'ten dolar (`KatalogdanDoldur`) |
 | `/Yonetim/Panel/Ikonlar` | `Areas/Yonetim/Controllers/PanelControllerlari.cs` | `PanelController.Ikonlar` | (JSON, ikon seçici: `wwwroot/js/genel.js`) |
+| `/Yonetim/Destek` | `Areas/Yonetim/Controllers/DestekControllerlari.cs` | `Index`, `Gorusme`, `Mesaj` | canlı destek gelen kutusu: `wwwroot/js/destek.js`; kurallar `Servisler/Sohbet/SohbetServisi.cs` |
+| `/Yonetim/HazirYanitlar` | `Areas/Yonetim/Controllers/DestekControllerlari.cs` | `HazirYanitlarController` | temsilcinin tek tıkla yazdığı metinler |
+| `/Sohbet/Mesaj` (POST) | `Controllers/SohbetController.cs` | `Mesaj` | asistan: `Servisler/Sohbet/AsistanServisi.cs` |
+| `/Profil/Verilerim` | `Controllers/ProfilController.cs` | `Verilerim` | KVKK: kişinin verilerinin kopyası (JSON) |
 
 > Yönetim controller'ları konularına göre birkaç dosyada toplanmıştır: `TanimControllerlari.cs` (Şube, Ekstra, Marka, Kategori, Seçenek), `IcerikControllerlari.cs` (Ayarlar, Sayfalar, Metinler, Görseller), `RezervasyonControllerlari.cs` (Rezervasyonlar, Ödemeler), `AracControllerlari.cs` (Araçlar, Bakım), `PanelControllerlari.cs` (Panel, Takvim, Raporlar), `KullaniciControllerlari.cs` (Müşteriler ve kullanıcılar, Personel: yetki / geçici şifre / dondur / sil), `KampanyaControllerlari.cs` (Kampanyalar, Müşteri Bilgileri). Bir dosyada `class XController` diye arayın.
 
