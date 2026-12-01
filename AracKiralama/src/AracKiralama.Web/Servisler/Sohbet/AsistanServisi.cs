@@ -1,8 +1,9 @@
 // ============================================================================
 // SİTE ASİSTANI: müşterinin yazdığını anlayıp cevap hazırlar. Yapay zekâ DEĞİLDİR, internete / dış servise gitmez.
 // Sıra: 1) ad söyledi mi  2) konu listesi (Konular)  3) araç araması ("7 kişilik otomatik", "en ucuz")
-//       4) Sıkça Sorulan Sorular sayfası (panelden yazılır; oraya eklenen her soru burada da cevaplanır)
-//       5) anlaşılmadı → ilkinde yeniden sorar, ikincisinde temsilciye aktarır (SohbetServisi)
+//       4) Hazır sorular (Yönetim → Canlı Destek → Hazır sorular) ve Sıkça Sorulan Sorular sayfası
+//       5) yakın sorular varsa "Bunu mu demek istediniz?"  6) anlaşılmadı → ilkinde yeniden sorar, ikincisinde temsilci
+// Tek harf hatası tolere edilir: "depzito", "rezarvasyon" (Yakin).
 // Fiyat, yaş, depozito, şube gibi bilgiler HEP veritabanından / ayarlardan okunur; koda sayı yazılmaz.
 //
 // Yeni konu eklemek: Konular listesine bir satır. "a+b" = ikisi birden geçsin. Kelimeler KÖK yazılır ("iptal" → "iptali").
@@ -25,7 +26,7 @@ public class AsistanCevabi
     public string? YeniAd { get; init; }
 }
 
-public class AsistanServisi(VeriTabani vt, IcerikServisi icerik, SiteAyarlari ayar)
+public class AsistanServisi(VeriTabani vt, IcerikServisi icerik, SiteAyarlari ayar, DestekSorulari sorular)
 {
     private static readonly SohbetDugmesi Temsilci = new("Temsilciye bağlan", Mesaj: "Temsilciye bağlanmak istiyorum");
 
@@ -50,6 +51,10 @@ public class AsistanServisi(VeriTabani vt, IcerikServisi icerik, SiteAyarlari ay
 
         var hitap = (g.Kullanici?.Ad ?? g.Ad)?.Trim();
 
+        // Hazır sorunun kendisi yazıldıysa / basıldıysa doğrudan cevabı
+        var hazir = await sorular.AraAsync(kelimeler);
+        if (hazir.FirstOrDefault(h => Sadelestir(h.Soru.Soru) == sade) is { Soru: { } tam }) return SoruCevabi(tam);
+
         // 2) Konular: en yüksek puanlı konu
         var (konu, puan) = KonuBul(kelimeler);
         // 3) Araç araması: marka / sınıf / vites / yakıt / koltuk / bütçe geçiyorsa. Fiyat sorusu + araç adı da buradan cevaplanır.
@@ -60,13 +65,63 @@ public class AsistanServisi(VeriTabani vt, IcerikServisi icerik, SiteAyarlari ay
         if (SssBul(kelimeler) is { } sss)
             return new() { Metin = sss, Dugmeler = [new("Tüm sorular", Adres: "/Sayfa/sss"), Temsilci] };
 
-        // 5) Anlaşılmadı
+        if (hazir.Count > 0 && hazir[0].Puan >= .6) return SoruCevabi(hazir[0].Soru, hazir.Skip(1).Where(h => h.Puan >= .5).Select(h => h.Soru).Take(2));
+        // 5) Yakın sorular
+        if (hazir.Count > 0)
+            return new()
+            {
+                Anlasilmadi = g.AnlasilmayanSayisi > 0, Metin = "Bunlardan birini mi soruyorsunuz? Değilse biraz daha ayrıntı yazabilir ya da temsilcimize bağlanabilirsiniz.",
+                Dugmeler = hazir.Take(3).Select(h => new SohbetDugmesi(h.Soru.Soru, Mesaj: h.Soru.Soru)).Append(Temsilci).ToList()
+            };
+
+        // 6) Anlaşılmadı
         return new()
         {
             Anlasilmadi = true,
             Metin = "Bunu tam anlayamadım. Başka kelimelerle yazabilir misiniz ya da aşağıdakilerden birini seçebilir misiniz? İsterseniz sizi bir temsilcimize bağlayayım.",
             Dugmeler = HizliSorular
         };
+    }
+
+    private static AsistanCevabi SoruCevabi(DestekSorusu s, IEnumerable<DestekSorusu>? benzer = null)
+    {
+        var d = new List<SohbetDugmesi>();
+        if (!string.IsNullOrEmpty(s.DugmeAdres)) d.Add(new(s.DugmeYazi ?? "Aç", Adres: s.DugmeAdres));
+        d.AddRange((benzer ?? []).Select(b => new SohbetDugmesi(b.Soru, Mesaj: b.Soru)));
+        d.Add(Temsilci);
+        return new() { Metin = s.Cevap, Dugmeler = d };
+    }
+
+    /// <summary>Kelime köke uyuyor mu? Türkçe ekler ("iptali") ve 5+ harfte tek harf hatası ("depzito") sayılır.</summary>
+    public static bool Yakin(string kelime, string kok)
+    {
+        if (kok.Length <= 3 || kelime.Length <= 3) return kelime == kok;
+        var ortak = Math.Min(kelime.Length, kok.Length);
+        if (kelime.StartsWith(kok, StringComparison.Ordinal) || (kelime.Length >= 4 && kok.StartsWith(kelime, StringComparison.Ordinal))) return true;
+        if (kok.Length >= 6 && kelime.Length >= 6 && kelime[..5] == kok[..5]) return true;          // "kiralama" ~ "kiralayabilir"
+        return YazimHatasi(kelime, kok);
+    }
+
+    private static bool YazimHatasi(string kelime, string kok)
+    {
+        if (kok.Length < 5 || kelime.Length < 5) return false;
+        // Tek harf hatası: eksik, fazla ya da yanlış harf (kelimenin kök uzunluğundaki başına bakılır)
+        foreach (var uzunluk in new[] { kok.Length - 1, kok.Length, kok.Length + 1 })
+            if (uzunluk <= kelime.Length && kelime[0] == kok[0] && Fark(kelime[..uzunluk], kok) <= 1) return true;
+        return false;
+    }
+
+    private static int Fark(string a, string b)
+    {
+        var d = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (var i = 1; i <= a.Length; i++)
+        {
+            var onceki = d[0];
+            d[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+                (onceki, d[j]) = (d[j], Math.Min(Math.Min(d[j] + 1, d[j - 1] + 1), onceki + (a[i - 1] == b[j - 1] ? 0 : 1)));
+        }
+        return d[b.Length];
     }
 
     // ================================================================== KONULAR
@@ -118,7 +173,7 @@ public class AsistanServisi(VeriTabani vt, IcerikServisi icerik, SiteAyarlari ay
             {
                 var parcalar = anahtar.Split('+');
                 // Kısa kökler ("km", "ara", "kart") tam kelime ister: "ara" → "araba" ile karışmasın
-                if (parcalar.All(p => kelimeler.Any(k => p.Length <= 3 ? k == p || (p == "kac" && k == "kaca") : k.StartsWith(p, StringComparison.Ordinal))))
+                if (parcalar.All(p => kelimeler.Any(k => p.Length <= 3 ? k == p || (p == "kac" && k == "kaca") : k.StartsWith(p, StringComparison.Ordinal) || (p.Length >= 5 && YazimHatasi(k, p)))))
                     puan = Math.Max(puan, agirlik * 10 + parcalar.Length * 6 + anahtar.Length);
             }
             if (puan > enPuan) (en, enPuan) = (kod, puan);
@@ -278,7 +333,7 @@ public class AsistanServisi(VeriTabani vt, IcerikServisi icerik, SiteAyarlari ay
         return en.Puan >= Math.Max(2, (kokler.Count + 1) / 2) || (en.Puan == 1 && kokler.Count == 1) ? en.Cevap.Replace("**", "").Trim() : null;
     }
 
-    private static readonly HashSet<string> Dolgu = ["nasil", "neden", "hangi", "acaba", "musunuz", "misiniz", "istiyorum", "bana", "sizin", "icin", "gibi", "daha", "olur", "olan", "kadar", "arac", "araba"];
+    public static readonly HashSet<string> Dolgu = ["nasil", "neden", "hangi", "acaba", "musunuz", "misiniz", "istiyorum", "bana", "sizin", "icin", "gibi", "daha", "olur", "olan", "kadar", "arac", "araba", "nedir", "neler", "var", "mi", "ne", "bir", "icin", "gerek", "gerekiyor", "lazim", "yapmam", "yapabilir", "miyim"];
     private static string Kok(string k) => k.Length > 5 ? k[..5] : k;
 
     // ================================================================== YARDIMCILAR

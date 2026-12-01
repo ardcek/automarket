@@ -116,6 +116,8 @@ builder.Services.AddSingleton<VitrinAraclari>();        // giriş / kayıt sayfa
 
 // CANLI DESTEK (sağ alttaki sohbet): asistan cevaplar, gerekirse Yönetim → Canlı Destek'teki kişi devralır
 builder.Services.AddSingleton<SohbetMerkezi>();         // "yeni mesaj var" haberi (bellekte; boş yoklamada veritabanına gidilmez)
+builder.Services.AddSingleton<YasakServisi>();          // sohbet engelleri (IP / hesap / tarayıcı)
+builder.Services.AddScoped<DestekSorulari>();           // pencerede basılan hazır sorular
 builder.Services.AddScoped<AsistanServisi>();           // soruyu anlayıp cevap hazırlar
 builder.Services.AddScoped<SohbetServisi>();            // görüşme ve mesaj kayıtları
 

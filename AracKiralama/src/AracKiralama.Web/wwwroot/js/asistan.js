@@ -1,9 +1,12 @@
 // =====================================================================
-// SİTE ASİSTANI / CANLI DESTEK penceresi (Views/Shared/_Asistan.cshtml)
+// YARDIM PENCERESİ (Views/Shared/_Asistan.cshtml)
+//   1) Hazır sorular: konu → soru → cevap → "İşinize yaradı mı?" (veriler /Sohbet/Sorular'dan bir kez gelir)
+//   2) Sanal asistan: yazılan soruyu cevaplar   3) Temsilci: canlı yazışma
 //   [data-asistan-ac] olan her düğme pencereyi açar (sağ alttaki düğme, telefon menüsü...).
-// Nasıl çalışır: mesaj POST edilir, asistanın cevabı aynı yanıtla gelir. Temsilci devreye girince /Sohbet/Bekle
-//   ile yeni mesaj beklenir (25 sn'lik uzun bekleme: boşuna istek atılmaz). Sohbet başlamadan sunucuya istek gitmez.
+// Sunucu: mesaj POST edilir, asistanın cevabı aynı yanıtla gelir. Temsilci devreye girince /Sohbet/Bekle ile yeni
+//   mesaj beklenir (25 sn'lik uzun bekleme). Sorular gezilirken sohbet kaydı / çerezi oluşmaz.
 // Güvenlik: gelen yazılar textContent ile basılır (HTML çalışmaz); düğmeler sadece site içi adrese ya da tel:'e gider.
+// Engelli kişi (403 + yasak): soruları okur, yazamaz; sebebi ve süresi pencerede görünür.
 // =====================================================================
 (function () {
     const pencere = document.querySelector("[data-asistan]");
@@ -12,50 +15,247 @@
     const liste = $(".asistan-mesajlar"), oneriler = $(".asistan-oneriler"), form = $(".asistan-yaz"), kutu = $("textarea"), gonder = form.querySelector("button");
     const acButon = document.querySelector(".asistan-ac"), rozet = acButon.querySelector(".asistan-rozet");
     const baslik = $("[data-asistan-baslik]"), durumYazi = $("[data-asistan-durum]"), temsilciBtn = $("[data-asistan-temsilci]"), bitirBtn = $("[data-asistan-bitir]"), baglanti = $(".asistan-baglanti");
-    const asistanAdi = pencere.dataset.ad, marka = pencere.dataset.marka;
+    const sss = $("[data-asistan-sss]"), sssAlt = $("[data-asistan-sss-alt]"), geriBtn = $("[data-asistan-geri]"), engelKutu = $("[data-asistan-engel]"), yeniKutu = $("[data-asistan-yeni]");
+    const asistanAdi = pencere.dataset.ad, marka = pencere.dataset.marka, uye = !!pencere.dataset.uye;
     const sakin = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const telefon = matchMedia("(max-width: 575.98px)");
     const sakla = { al: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, yaz: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { } } };
+    const oge = (etiket, sinif, yazi) => { const e = document.createElement(etiket); if (sinif) e.className = sinif; if (yazi != null) e.textContent = yazi; return e; };
+    const ikonlu = (ikon) => oge("i", "bi " + (/^bi-[a-z0-9-]+$/.test(ikon || "") ? ikon : "bi-question-circle"));
 
-    let acik = false, yuklendi = false, basladi = false, durum = null, surum = 0, son = 0, bekliyor = false, okunmamis = 0, sonGun = "", gonderiliyor = false, oncekiOdak = null;
+    let acik = false, basladi = false, durum = null, surum = 0, son = 0, no = null, bekliyor = false, okunmamis = 0, sonGun = "", gonderiliyor = false, oncekiOdak = null, karsilandi = false;
+    let gorunum = "sss", konular = null, sonSoru = null, yasak = null, ad = null;
 
     // ---------------------------------------------------------------- sunucu
     async function iste(yol, govde, yontem = "POST") {
         const c = await fetch("/Sohbet/" + yol, {
             method: yontem, credentials: "same-origin",
             headers: yontem === "POST" ? { "X-Sohbet": "1", "Content-Type": "application/json" } : {},
-            body: govde ? JSON.stringify(govde) : undefined
+            body: yontem === "POST" ? JSON.stringify(govde ?? {}) : undefined
         });
         if (c.status === 204) return null;
         const json = (c.headers.get("content-type") || "").includes("json") ? await c.json() : {};
-        if (!c.ok) throw Object.assign(new Error(json.hata || "Şu anda bağlanılamadı."), { kod: c.status, anlasilir: !!json.hata });
+        if (!c.ok) {
+            if (json.yasak) engelGoster(json.hata);
+            throw Object.assign(new Error(json.hata || "Şu anda bağlanılamadı."), { kod: c.status, anlasilir: !!json.hata, yasak: json.yasak });
+        }
         return json;
     }
 
-    // ---------------------------------------------------------------- çizim
+    function engelGoster(mesaj) {
+        yasak = mesaj || null;
+        engelKutu.hidden = !yasak;
+        engelKutu.textContent = yasak || "";
+        pencere.classList.toggle("engelli", !!yasak);
+    }
+
+    // ---------------------------------------------------------------- görünüm: "sss" (hazır sorular) ya da "sohbet"
+    function gorunumAyarla(yeni) {
+        gorunum = yeni;
+        pencere.dataset.gorunum = yeni;
+        ustYaz();
+        if (yeni === "sohbet") { enAlta(false); if (!telefon.matches) kutu.focus({ preventScroll: true }); }
+    }
+    function ustYaz(v) {
+        if (gorunum === "sss") {
+            [baslik.textContent, durumYazi.textContent] = [marka + " Yardım", "Size yardımcı olalım"];
+            temsilciBtn.hidden = bitirBtn.hidden = true;
+            geriBtn.hidden = !sss.dataset.seviye || sss.dataset.seviye === "0";
+            yeniKutu.hidden = true;
+            return;
+        }
+        const yazilar = { asistan: [asistanAdi, marka + " sanal asistanı"], bekliyor: ["Temsilci bekleniyor", "Sıradasınız, yazabilirsiniz"], canli: [temsilciAdi || "Temsilci", "Canlı görüşme"], kapali: ["Görüşme sonlandı", "Yeni görüşme başlatabilirsiniz"] };
+        [baslik.textContent, durumYazi.textContent] = yazilar[durum] || yazilar.asistan;
+        pencere.dataset.durum = durum || "asistan";
+        geriBtn.hidden = false;
+        temsilciBtn.hidden = !!yasak || durum === "bekliyor" || durum === "canli" || durum === "kapali";
+        bitirBtn.hidden = !(durum === "bekliyor" || durum === "canli");
+        const kapali = durum === "kapali";
+        form.hidden = kapali || !!yasak;
+        yeniKutu.hidden = !kapali || !!yasak;
+        if (!kapali) liste.querySelector(".as-puan")?.remove();
+    }
+    let temsilciAdi = null;
+
+    // ================================================================ 1) HAZIR SORULAR
+    async function sorulariAl() {
+        if (konular) return konular;
+        const c = await fetch("/Sohbet/Sorular", { credentials: "same-origin" });
+        if (!c.ok) throw new Error();
+        return konular = await c.json();
+    }
+    const sade = s => (s || "").toLocaleLowerCase("tr").replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u");
+
+    function ekran(seviye, ...parcalar) {
+        sss.dataset.seviye = seviye;
+        sss.replaceChildren(...parcalar);
+        sss.scrollTop = 0;
+        if (!sakin) { sss.classList.remove("gir"); void sss.offsetWidth; sss.classList.add("gir"); }
+        ustYaz();
+    }
+    const soruDugmesi = s => {
+        const b = oge("button", "as-soru"); b.type = "button";
+        b.append(oge("span", "", s.soru), oge("i", "bi bi-chevron-right"));
+        b.addEventListener("click", () => cevapEkrani(s));
+        return b;
+    };
+
+    async function anaEkran() {
+        sonSoru = null;
+        const ust = oge("div", "as-karsila");
+        ust.append(oge("h2", "", ad ? `Merhaba ${ad}!` : "Merhaba!"), oge("p", "", "Nasıl yardımcı olabiliriz? Bir konu seçin ya da arayın."));
+        const ara = oge("input", "form-control as-ara"); ara.type = "search"; ara.placeholder = "Sorunuzu arayın: iptal, depozito…"; ara.setAttribute("aria-label", "Sorularda ara"); ara.maxLength = 80;
+        const sonuc = oge("div", "as-sonuc");
+        ekran(0, ust, ara, sonuc);
+        const yukleniyor = oge("div", "as-yukleniyor"); yukleniyor.append(oge("span", "spinner-border spinner-border-sm")); sonuc.append(yukleniyor);
+        try { await sorulariAl(); } catch {
+            sonuc.replaceChildren(oge("p", "text-muted", "Sorular şu anda yüklenemedi. Aşağıdan bize yazabilirsiniz."));
+            return;
+        }
+        const hepsi = konular.flatMap(k => k.sorular);
+        const normal = () => {
+            const parcalar = [];
+            if (basladi && durum && durum !== "kapali") {
+                const d = oge("button", "as-devam"); d.type = "button";
+                const y = oge("span"); y.append(oge("b", "", durum === "asistan" ? "Süren bir yazışmanız var" : durum === "bekliyor" ? "Temsilci bekleniyor" : "Temsilciyle görüşmeniz sürüyor"), oge("small", "", "Kaldığınız yerden devam edin"));
+                d.append(oge("i", "bi bi-chat-dots-fill"), y, oge("i", "bi bi-arrow-right"));
+                d.addEventListener("click", () => gorunumAyarla("sohbet"));
+                parcalar.push(d);
+            }
+            const izgara = oge("div", "as-konular");
+            konular.forEach(k => {
+                const b = oge("button", "as-konu"); b.type = "button";
+                b.append(ikonlu(k.ikon), oge("span", "", k.grup));
+                b.addEventListener("click", () => konuEkrani(k));
+                izgara.append(b);
+            });
+            const one = hepsi.filter(s => s.one).slice(0, 5);
+            parcalar.push(izgara);
+            if (one.length) { const k = oge("div", "as-sorular"); one.forEach(s => k.append(soruDugmesi(s))); parcalar.push(oge("h3", "as-altbaslik", "Çok sorulanlar"), k); }
+            sonuc.replaceChildren(...parcalar);
+        };
+        normal();
+        ara.addEventListener("input", () => {
+            const kelimeler = sade(ara.value).split(/\s+/).filter(k => k.length > 1);
+            if (!kelimeler.length) return normal();
+            const bulunan = hepsi.map(s => {
+                const b = sade(s.soru), c = sade((s.es || "") + " " + s.cevap);
+                return { s, p: kelimeler.reduce((t, k) => t + (b.includes(k) ? 3 : sade(s.es).includes(k) ? 2 : c.includes(k) ? 1 : 0), 0) };
+            }).filter(x => x.p > 0).sort((x, y) => y.p - x.p).slice(0, 7).map(x => x.s);
+            const kutuE = oge("div", "as-sorular");
+            bulunan.forEach(s => kutuE.append(soruDugmesi(s)));
+            const yazdir = oge("button", "as-soru as-soru-yaz"); yazdir.type = "button";
+            yazdir.append(oge("span", "", `"${ara.value.trim()}" diye asistana sor`), oge("i", "bi bi-send"));
+            yazdir.addEventListener("click", () => asistanaGec(ara.value));
+            if (!yasak) kutuE.append(yazdir);
+            sonuc.replaceChildren(oge("h3", "as-altbaslik", bulunan.length ? "Bulunan sorular" : "Hazır soru bulunamadı"), kutuE);
+        });
+        ara.addEventListener("keydown", o => { if (o.key === "Enter") { o.preventDefault(); (sonuc.querySelector(".as-soru"))?.click(); } });
+    }
+
+    function konuEkrani(k) {
+        sonSoru = null;
+        const b = oge("div", "as-karsila kisa"); b.append(ikonlu(k.ikon), oge("h2", "", k.grup));
+        const s = oge("div", "as-sorular"); k.sorular.forEach(x => s.append(soruDugmesi(x)));
+        ekran(1, b, s);
+        sss.dataset.konu = k.grup;
+    }
+
+    function metinCiz(kap, metin) {   // "• " satırları liste, diğerleri paragraf. Hepsi textContent: HTML çalışmaz.
+        let ul = null;
+        (metin || "").split("\n").forEach(satir => {
+            if (satir.startsWith("• ")) {
+                if (!ul) { ul = oge("ul"); kap.append(ul); }
+                ul.append(oge("li", "", satir.slice(2)));
+            } else if (satir.trim()) { ul = null; kap.append(oge("p", "", satir)); }
+        });
+    }
+    const guvenliAdres = a => a && (/^\/(?!\/)/.test(a) || /^tel:[\d+]+$/.test(a));
+
+    function cevapEkrani(s) {
+        sonSoru = s;
+        const konu = konular.find(k => k.sorular.includes(s));
+        if (konu) sss.dataset.konu = konu.grup;
+        const kart = oge("article", "as-cevap");
+        kart.append(oge("h2", "", s.soru));
+        const g = oge("div", "as-cevap-metin"); metinCiz(g, s.cevap); kart.append(g);
+        if (guvenliAdres(s.adres)) { const a = oge("a", "btn btn-primary btn-sm", s.adresYazi || "Aç"); a.href = s.adres; kart.append(a); }
+
+        const oy = oge("div", "as-oy"); oy.append(oge("span", "", "İşinize yaradı mı?"));
+        const evet = oge("button", "", "Evet"), hayir = oge("button", "", "Hayır"); evet.type = hayir.type = "button";
+        evet.prepend(oge("i", "bi bi-hand-thumbs-up")); hayir.prepend(oge("i", "bi bi-hand-thumbs-down"));
+        oy.append(evet, hayir);
+        const sonra = oge("div", "as-sonra"); sonra.setAttribute("aria-live", "polite");
+        const oyla = e => iste(`Oy?id=${s.id}&evet=${e}`).catch(() => { });
+        evet.addEventListener("click", () => { oyla(true); oy.replaceChildren(oge("span", "", "Sevindik! Başka bir sorunuz var mı?")); digerleri(); });
+        hayir.addEventListener("click", () => {
+            oyla(false);
+            oy.replaceChildren(oge("span", "", yasak ? "Anladık." : "Anladık, o zaman şöyle devam edelim:"));
+            if (!yasak) {
+                const k = oge("div", "as-devamlar");
+                const yazB = oge("button", "btn btn-sade", " Sanal asistana sor"), insanB = oge("button", "btn btn-primary", " Temsilciye bağlan"); yazB.type = insanB.type = "button";
+                yazB.prepend(oge("i", "bi bi-chat-text")); insanB.prepend(oge("i", "bi bi-headset"));
+                yazB.addEventListener("click", () => asistanaGec());
+                insanB.addEventListener("click", temsilciIste);
+                k.append(yazB, insanB);
+                sonra.replaceChildren(k);
+            } else digerleri();
+        });
+        function digerleri() {
+            const k = oge("div", "as-sorular");
+            (konu?.sorular || []).filter(x => x !== s).slice(0, 4).forEach(x => k.append(soruDugmesi(x)));
+            sonra.replaceChildren(oge("h3", "as-altbaslik", "Benzer sorular"), k);
+        }
+        ekran(2, kart, oy, sonra);
+    }
+
+    geriBtn.addEventListener("click", () => {
+        if (gorunum === "sohbet") { gorunumAyarla("sss"); anaEkran(); return; }
+        const konu = sss.dataset.seviye === "2" && konular?.find(k => k.grup === sss.dataset.konu);
+        konu ? konuEkrani(konu) : anaEkran();
+    });
+
+    // ================================================================ 2-3) YAZIŞMA
+    async function asistanaGec(ilkMesaj) {
+        if (yasak) return;
+        if (durum === "kapali") await yeniGorusme(false);
+        gorunumAyarla("sohbet");
+        if (!basladi) await karsila();
+        if (ilkMesaj?.trim()) mesajGonder(ilkMesaj);
+    }
+    $("[data-asistan-yaz]").addEventListener("click", () => asistanaGec());
+    $("[data-asistan-insan]").addEventListener("click", temsilciIste);
+
+    async function karsila() {
+        if (karsilandi || basladi) return;
+        karsilandi = true;
+        liste.replaceChildren(); sonGun = "";
+        yaziyorGoster(true);
+        try {
+            const v = await iste("Durum", null, "GET");
+            yaziyorGoster(false);
+            if (v.basladi) { await uygula(v); if (durum === "kapali") await yeniGorusme(false); return; }
+            engelGoster(v.yasak);
+            balon({ kim: "asistan", metin: v.karsilama });
+            if (v.adSor) kutu.placeholder = "Adınızı ya da sorunuzu yazın…";
+        } catch {
+            karsilandi = false;
+            yaziyorGoster(false);
+            balon({ kim: "sistem", metin: "Sunucuya bağlanılamadı, lütfen tekrar deneyin." });
+        }
+    }
+
     function balon(m) {
         if (m.gun && m.gun !== sonGun) {
             sonGun = m.gun;
-            if (liste.childElementCount) { const g = document.createElement("div"); g.className = "as-gun"; g.textContent = m.gun; liste.append(g); }
+            if (liste.childElementCount) liste.append(oge("div", "as-gun", m.gun));
         }
-        const d = document.createElement("div");
-        d.className = "as-mesaj k-" + m.kim;
+        const d = oge("div", "as-mesaj k-" + m.kim);
         if (m.kim === "sistem") { d.textContent = m.metin; liste.append(d); return d; }
-        const govde = document.createElement("div");
-        govde.className = "as-balon";
-        // "• " satırları liste, diğerleri paragraf. Hepsi textContent: HTML çalışmaz.
-        let ul = null;
-        (m.metin || "").split("\n").forEach(satir => {
-            if (satir.startsWith("• ")) {
-                if (!ul) { ul = document.createElement("ul"); govde.append(ul); }
-                const li = document.createElement("li"); li.textContent = satir.slice(2); ul.append(li);
-            } else if (satir.trim()) { ul = null; const p = document.createElement("p"); p.textContent = satir; govde.append(p); }
-        });
-        if (m.kim !== "musteri") {
-            const ad = document.createElement("span"); ad.className = "as-kim"; ad.textContent = m.kim === "temsilci" ? m.ad || "Temsilci" : asistanAdi; d.append(ad);
-        }
-        d.append(govde);
-        const saat = document.createElement("time"); saat.textContent = m.saat || ""; d.append(saat);
+        const govde = oge("div", "as-balon");
+        metinCiz(govde, m.metin);
+        if (m.kim !== "musteri") d.append(oge("span", "as-kim", m.kim === "temsilci" ? m.ad || "Temsilci" : asistanAdi));
+        d.append(govde, oge("time", "", m.saat || ""));
         liste.append(d);
         return d;
     }
@@ -63,12 +263,9 @@
     function dugmeleriCiz(dizi) {
         oneriler.replaceChildren();
         (dizi || []).forEach(x => {
-            const yerel = x.adres && (/^\/(?!\/)/.test(x.adres) || x.adres.startsWith("tel:"));
-            if (x.adres && !yerel) return;
-            const e = document.createElement(x.adres ? "a" : "button");
-            e.className = "as-cip";
-            e.textContent = x.yazi;
-            if (x.adres) { e.href = x.adres; if (!x.adres.startsWith("tel:")) e.insertAdjacentHTML("beforeend", ' <i class="bi bi-arrow-up-right" aria-hidden="true"></i>'); }
+            if (x.adres && !guvenliAdres(x.adres)) return;
+            const e = oge(x.adres ? "a" : "button", "as-cip", x.yazi);
+            if (x.adres) { e.href = x.adres; if (!x.adres.startsWith("tel:")) { e.append(" "); e.append(oge("i", "bi bi-arrow-up-right")); } }
             else { e.type = "button"; e.addEventListener("click", () => x.mesaj === "Temsilciye bağlanmak istiyorum" ? temsilciIste() : mesajGonder(x.mesaj)); }
             oneriler.append(e);
         });
@@ -79,7 +276,7 @@
     function yaziyorGoster(goster) {
         let y = liste.querySelector(".as-yaziyor");
         if (!goster) { y?.remove(); return; }
-        if (!y) { y = document.createElement("div"); y.className = "as-mesaj k-asistan as-yaziyor"; y.innerHTML = '<div class="as-balon" aria-label="Yazıyor"><i></i><i></i><i></i></div>'; }
+        if (!y) { y = oge("div", "as-mesaj k-asistan as-yaziyor"); y.innerHTML = '<div class="as-balon" aria-label="Yazıyor"><i></i><i></i><i></i></div>'; }
         liste.append(y);
         enAlta();
     }
@@ -90,38 +287,40 @@
 
     async function uygulaSimdi(veri, gecikmeli) {
         if (!veri) return;
+        if (no !== null && veri.no !== no) { liste.querySelectorAll(".as-mesaj:not(.as-gecici), .as-gun, .as-puan").forEach(e => e.remove()); son = 0; sonGun = ""; }   // yeni görüşme
+        no = veri.no;
+        const ilk = !basladi;
         basladi = true;
         sakla.yaz("sohbet", "1");
         surum = veri.surum;
         durum = veri.durum;
+        temsilciAdi = veri.temsilci;
+        if (veri.ad) ad = veri.ad;
+        engelGoster(veri.yasak);
         sakla.yaz("sohbet-durum", durum);
-        durumuYaz(veri);
+        ustYaz();
         const yeniler = veri.mesajlar.filter(m => m.id > son);
+        if (ilk && !gecikmeli) liste.replaceChildren();
+        else if (ilk) liste.querySelectorAll(".as-mesaj:not(.as-gecici)").forEach(e => e.remove());   // karşılamanın geçici hâli yerine kayıtlısı gelir
         let sonDugmeler = null;
-        for (const m of yeniler) {
+        const karsilamaVar = ilk && gecikmeli;
+        for (const [i, m] of yeniler.entries()) {
             son = Math.max(son, m.id);
-            liste.querySelector(".as-gecici")?.remove();   // kendi mesajımızın geçici hâli yerine gerçeği gelir
-            if (gecikmeli && m.kim === "asistan" && !sakin) { yaziyorGoster(true); await bekle(Math.min(1100, 350 + m.metin.length * 4)); }
+            const gecici = m.kim === "musteri" ? liste.querySelector(".as-gecici") : null;
+            if (gecikmeli && m.kim === "asistan" && !sakin && !(karsilamaVar && i === 0)) { yaziyorGoster(true); await bekle(Math.min(1100, 350 + m.metin.length * 4)); }
             yaziyorGoster(false);
-            balon(m);
+            const b = balon(m);
+            if (gecici) { liste.insertBefore(b, gecici); gecici.remove(); }
+            else if (karsilamaVar && i === 0) liste.prepend(b);
             if (m.kim !== "musteri") sonDugmeler = m.dugmeler || [];
-            if (m.kim !== "musteri" && m.kim !== "sistem" && !acik && yuklendi) { okunmamis++; rozetCiz(); }
+            if (m.kim !== "musteri" && !acik && !ilk) { okunmamis++; rozetCiz(); }
         }
-        if (sonDugmeler) dugmeleriCiz(durum === "asistan" ? sonDugmeler : sonDugmeler.filter(x => x.adres));
+        if (sonDugmeler) dugmeleriCiz(durum === "asistan" ? sonDugmeler : durum === "kapali" ? [] : sonDugmeler.filter(x => x.adres));
         yaziyorGoster(veri.yaziyor);
         if (veri.yaziyor) setTimeout(() => yaziyorGoster(false), 6000);
-        if (yeniler.length) enAlta(yuklendi);
-        if (durum === "kapali") puanIste(veri.puan);
+        if (yeniler.length) enAlta(!ilk);
+        if (durum === "kapali" && !yasak) puanIste(veri.puan);
         if (durum === "bekliyor" || durum === "canli") dinle();
-    }
-
-    function durumuYaz(v) {
-        const yazilar = { asistan: [asistanAdi, marka + " sanal asistanı"], bekliyor: ["Temsilci bekleniyor", "Sıradasınız, yazmaya devam edebilirsiniz"], canli: [v.temsilci || "Temsilci", "Canlı görüşme"], kapali: [asistanAdi, "Görüşme tamamlandı"] };
-        [baslik.textContent, durumYazi.textContent] = yazilar[durum] || yazilar.asistan;
-        pencere.dataset.durum = durum;
-        temsilciBtn.hidden = durum === "bekliyor" || durum === "canli";
-        bitirBtn.hidden = !(durum === "bekliyor" || durum === "canli");
-        if (durum !== "kapali") liste.querySelector(".as-puan")?.remove();
     }
 
     function rozetCiz() {
@@ -133,13 +332,12 @@
 
     function puanIste(verilen) {
         if (liste.querySelector(".as-puan")) return;
-        const k = document.createElement("div");
-        k.className = "as-puan";
+        const k = oge("div", "as-puan");
         if (verilen) { k.textContent = `Puanınız: ${"★".repeat(verilen)} Teşekkürler!`; liste.append(k); return; }
-        const p = document.createElement("p"); p.textContent = "Görüşmeyi nasıl buldunuz?"; k.append(p);
-        const grup = document.createElement("div"); grup.className = "as-yildizlar"; grup.setAttribute("role", "group"); grup.setAttribute("aria-label", "Puan verin");
+        k.append(oge("p", "", "Görüşmeyi nasıl buldunuz?"));
+        const grup = oge("div", "as-yildizlar"); grup.setAttribute("role", "group"); grup.setAttribute("aria-label", "Puan verin");
         for (let i = 1; i <= 5; i++) {
-            const b = document.createElement("button"); b.type = "button"; b.textContent = "★"; b.setAttribute("aria-label", i + " yıldız");
+            const b = oge("button", "", "★"); b.type = "button"; b.setAttribute("aria-label", i + " yıldız");
             b.addEventListener("click", async () => {
                 try { await iste("Puan", { puan: i }); k.textContent = `Puanınız: ${"★".repeat(i)} Teşekkürler!`; } catch { k.textContent = "Puan gönderilemedi."; }
             });
@@ -157,8 +355,7 @@
         bekliyor = true;
         let hata = 0, gizliBas = 0;
         while (durum === "bekliyor" || durum === "canli") {
-            // Sekme uzun süre arkada kaldıysa dinleme durur, sekmeye dönünce sürer
-            if (document.hidden) {
+            if (document.hidden) {   // sekme uzun süre arkada kaldıysa dinleme durur, sekmeye dönünce sürer
                 gizliBas ||= Date.now();
                 if (Date.now() - gizliBas > 15 * 60_000) await new Promise(r => document.addEventListener("visibilitychange", r, { once: true }));
             } else gizliBas = 0;
@@ -178,17 +375,23 @@
     }
 
     function sifirla() {
-        basladi = false; durum = null; son = 0; surum = 0; sonGun = "";
+        basladi = false; karsilandi = false; durum = null; son = 0; surum = 0; sonGun = ""; no = null; temsilciAdi = null;
         sakla.yaz("sohbet", null); sakla.yaz("sohbet-durum", null);
-        liste.replaceChildren();
-        yuklendi = false;
-        if (acik) yukle();
+        liste.replaceChildren(); dugmeleriCiz([]);
+        ustYaz();
     }
+
+    async function yeniGorusme(anaSayfa = true) {
+        try { await iste("Yeni"); } catch { return; }
+        sifirla();
+        if (anaSayfa) { gorunumAyarla("sss"); anaEkran(); }
+    }
+    yeniKutu.querySelector("button").addEventListener("click", () => yeniGorusme());
 
     // ---------------------------------------------------------------- gönderme
     async function mesajGonder(metin) {
         metin = (metin || "").trim();
-        if (!metin || gonderiliyor) return;
+        if (!metin || gonderiliyor || yasak) return;
         gonderiliyor = true;
         gonder.disabled = true;
         dugmeleriCiz([]);
@@ -202,11 +405,10 @@
             await uygula(v, true);
         } catch (h) {
             yaziyorGoster(false);
+            if (h.yasak) { gecici.remove(); ustYaz(); return; }
             gecici.classList.remove("as-gecici");
             gecici.classList.add("hatali");
-            const b = document.createElement("button");
-            b.type = "button"; b.className = "as-tekrar";
-            b.textContent = (h.anlasilir ? h.message : "Gönderilemedi.") + " Tekrar dene";
+            const b = oge("button", "as-tekrar", (h.anlasilir ? h.message : "Gönderilemedi.") + " Tekrar dene"); b.type = "button";
             b.addEventListener("click", () => { gecici.remove(); mesajGonder(metin); });
             gecici.append(b);
             enAlta();
@@ -214,32 +416,28 @@
     }
 
     async function temsilciIste() {
-        try { yaziyorGoster(true); const v = await iste(`Temsilci?son=${son}`); yaziyorGoster(false); await uygula(v, true); }
-        catch (h) { yaziyorGoster(false); balon({ kim: "sistem", metin: h.anlasilir ? h.message : "Şu anda bağlanılamadı, lütfen tekrar deneyin." }); enAlta(); }
+        if (yasak) return;
+        if (durum === "kapali") await yeniGorusme(false);
+        gorunumAyarla("sohbet");
+        if (durum === "bekliyor" || durum === "canli") return;
+        dugmeleriCiz([]);
+        yaziyorGoster(true);
+        try { const v = await iste(`Temsilci?son=${son}`, { soru: sonSoru?.soru, sayfa: location.pathname }); yaziyorGoster(false); sonSoru = null; await uygula(v, true); }
+        catch (h) { yaziyorGoster(false); if (h.yasak) { ustYaz(); return; } balon({ kim: "sistem", metin: h.anlasilir ? h.message : "Şu anda bağlanılamadı, lütfen tekrar deneyin." }); enAlta(); }
     }
 
     // ---------------------------------------------------------------- aç / kapat
-    async function yukle() {
-        if (yuklendi) return;
-        yuklendi = true;
-        liste.replaceChildren();
-        yaziyorGoster(true);
-        try {
-            const v = await iste("Durum", null, "GET");
-            yaziyorGoster(false);
-            if (v.basladi) { yuklendi = false; await uygula(v); yuklendi = true; enAlta(false); }
-            else {
-                balon({ kim: "asistan", metin: v.karsilama });
-                dugmeleriCiz(v.dugmeler);
-                if (v.adSor) kutu.placeholder = "Adınızı ya da sorunuzu yazın…";
-            }
-        } catch {
-            yaziyorGoster(false);
-            yuklendi = false;
-            balon({ kim: "sistem", metin: "Sunucuya bağlanılamadı." });
-            dugmeleriCiz([{ yazi: "Tekrar dene", mesaj: "" }]);
-            oneriler.firstChild?.addEventListener("click", yukle);
-        }
+    async function ilkAcilis() {
+        if (sss.dataset.seviye === undefined) anaEkran();
+        // Üyeyse adı, sohbeti varsa durumu öğrenilir; ikisi de yoksa sunucuya sorulmaz
+        if ((uye || sakla.al("sohbet")) && !basladi) {
+            try {
+                const v = await iste("Durum", null, "GET");
+                if (v.basladi) { await uygula(v); if (durum === "bekliyor" || durum === "canli") gorunumAyarla("sohbet"); }
+                else { ad = v.ad; engelGoster(v.yasak); sakla.yaz("sohbet", null); }
+                if (gorunum === "sss" && sss.dataset.seviye === "0") anaEkran();
+            } catch { }
+        } else if (durum === "bekliyor" || durum === "canli") gorunumAyarla("sohbet");
     }
 
     function ac() {
@@ -251,9 +449,10 @@
         document.documentElement.classList.add("asistan-acik");
         acButon.setAttribute("aria-expanded", "true");
         document.querySelector(".asistan-ipucu")?.remove();
+        if (okunmamis) gorunumAyarla("sohbet");
         okunmamis = 0; rozetCiz();
-        yukle().then(() => enAlta(false));
-        if (!telefon.matches) kutu.focus({ preventScroll: true });   // telefonda klavye hemen açılmasın
+        ilkAcilis();
+        sss.focus({ preventScroll: true });
         boyutla();
     }
     function kapat() {
@@ -270,7 +469,8 @@
     pencere.addEventListener("keydown", o => {
         if (o.key === "Escape") kapat();
         if (o.key === "Tab" && telefon.matches) {   // tam ekranken odak pencerede kalsın
-            const e = [...pencere.querySelectorAll("button:not([disabled]):not([hidden]), a[href], textarea")].filter(x => x.offsetParent);
+            const e = [...pencere.querySelectorAll("button:not([disabled]), a[href], textarea, input")].filter(x => x.offsetParent);
+            if (!e.length) return;
             if (o.shiftKey && document.activeElement === e[0]) { e.at(-1).focus(); o.preventDefault(); }
             else if (!o.shiftKey && document.activeElement === e.at(-1)) { e[0].focus(); o.preventDefault(); }
         }
@@ -306,24 +506,20 @@
         if (!gorunen || !telefon.matches || !acik) { pencere.style.removeProperty("--gy"); pencere.style.removeProperty("--gt"); return; }
         pencere.style.setProperty("--gy", gorunen.height + "px");
         pencere.style.setProperty("--gt", gorunen.offsetTop + "px");
-        enAlta(false);
+        if (gorunum === "sohbet") enAlta(false);
     }
     gorunen?.addEventListener("resize", boyutla);
     gorunen?.addEventListener("scroll", () => acik && telefon.matches && pencere.style.setProperty("--gt", gorunen.offsetTop + "px"));
 
     // Başka sayfaya geçilse de temsilcinin cevabı kaçmasın: görüşme sürüyorsa arka planda dinle
-    if (["bekliyor", "canli"].includes(sakla.al("sohbet-durum"))) iste("Durum", null, "GET").then(v => {
-        if (!v.basladi) return sakla.yaz("sohbet-durum", null);
-        uygula(v).then(() => { yuklendi = true; });
-    }).catch(() => { });
+    if (["bekliyor", "canli"].includes(sakla.al("sohbet-durum"))) iste("Durum", null, "GET").then(v => v.basladi ? uygula(v) : sakla.yaz("sohbet-durum", null)).catch(() => { });
 
     // Küçük davet (oturumda bir kez, ana sayfa ve araç sayfalarında)
     if (!sakla.al("ipucu") && !sakla.al("sohbet") && /^\/($|Araclar)/.test(location.pathname)) setTimeout(() => {
         if (acik || document.hidden) return;
         sakla.yaz("ipucu", "1");
-        const i = document.createElement("button");
-        i.type = "button"; i.className = "asistan-ipucu"; i.dataset.asistanAc = "";
-        i.textContent = "Aklınıza takılan bir şey mi var? Sorun, hemen cevaplayayım.";
+        const i = oge("button", "asistan-ipucu", "Aklınıza takılan bir şey mi var? Hazır cevaplara göz atın.");
+        i.type = "button"; i.dataset.asistanAc = "";
         document.body.append(i);
         setTimeout(() => i.remove(), 9000);
     }, 14000);

@@ -18,6 +18,8 @@ public static class Guncellemeler
         await BirKezAsync(vt, log, "kvkk-2026-12", KvkkSayfalariAsync);
         await BirKezAsync(vt, log, "hazir-yanitlar-1", HazirYanitlarAsync);
         await BirKezAsync(vt, log, "filo-2026-12", FiloyuBuyutAsync);
+        await BirKezAsync(vt, log, "destek-sorulari-1", DestekSorulariAsync);
+        await BirKezAsync(vt, log, "kvkk-engel-1", KvkkEngelAsync);
     }
 
     private static async Task BirKezAsync(VeriTabani vt, ILogger log, string anahtar, Func<VeriTabani, Task<string>> is_)
@@ -51,6 +53,65 @@ public static class Guncellemeler
         }
         await vt.SaveChangesAsync();
         return $"{yeni} yeni sayfa, {yenilenen} yenilenen";
+    }
+
+    private static async Task<string> KvkkEngelAsync(VeriTabani vt)
+    {
+        var degisen = 0;
+        foreach (var s in await vt.Sayfalar.Where(s => s.Adres == "destek-aydinlatma" || s.Adres == "kvkk-politikasi").ToListAsync())
+            foreach (var (eski, yeni) in KvkkMetinleri.EngelDegisiklikleri)
+                if (s.Icerik.Contains(eski) && !s.Icerik.Contains(yeni)) { s.Icerik = s.Icerik.Replace(eski, yeni); degisen++; }
+        await vt.SaveChangesAsync();
+        return $"{degisen} cümle";
+    }
+
+    // ------------------------------------------------------------------ HAZIR SORULAR (yardım penceresi)
+    private static async Task<string> DestekSorulariAsync(VeriTabani vt)
+    {
+        if (await vt.DestekSorulari.AnyAsync()) return "zaten var";
+        var sira = 0;
+        void Ekle(string grup, string ikon, string soru, string cevap, string? adres = null, string? yazi = null, string? es = null, bool one = false)
+            => vt.DestekSorulari.Add(new DestekSorusu { Grup = grup, Ikon = ikon, Soru = soru, Cevap = cevap, DugmeAdres = adres, DugmeYazi = yazi, Anahtarlar = es, OneCikan = one, Sira = sira += 10 });
+
+        const string r = "Rezervasyon", ri = "bi-calendar2-check";
+        Ekle(r, ri, "Nasıl araç kiralarım?", "Üç adımda kiralayabilirsiniz:\n• Tarih ve şube seçip aracı bulun.\n• Üye olun, ehliyet bilgilerinizi bir kez girin.\n• Talebinizi gönderin; onaylanınca aracı şubeden teslim alın.", "/Araclar", "Araç bul", "kirala rezervasyon yap kiralamak", true);
+        Ekle(r, ri, "Rezervasyonumu nereden görürüm?", "Giriş yaptıktan sonra Hesabım sayfasında bütün rezervasyonlarınızı, durumlarını ve sözleşmenizi görebilirsiniz.", "/Profil", "Rezervasyonlarım", "rezervasyonlarım kiralamam talebim durum");
+        Ekle(r, ri, "Talebim ne zaman onaylanır?", "Talepleri ekibimiz çalışma saatlerinde ({saatler}) inceler. Durumu Hesabım sayfasından izleyebilirsiniz; \"Onaylandı\" yazınca araç sizin için ayrılmıştır.", "/Profil", "Durumu gör", "onay bekliyor onaylanmadı");
+        Ekle(r, ri, "Rezervasyonumu nasıl iptal ederim?", "Hesabım sayfasında rezervasyonun yanındaki İptal düğmesine basın.\n• Alışa {iptal-saati} saatten fazla varken iptal ücretsizdir.\n• Daha geç iptalde 1 günlük ücret kesilir.", "/Profil", "Rezervasyonlarım", "iptal vazgeç cayma iade", true);
+        Ekle(r, ri, "Kiralama süremi uzatabilir miyim?", "İade saatinden önce bize haber verin; araç sonraki günlerde müsaitse süreyi uzatırız. Tek rezervasyon en fazla {en-uzun} gün olabilir.", null, null, "uzatma uzat süre ek gün");
+
+        const string f = "Fiyat ve ödeme", fi = "bi-wallet2";
+        Ekle(f, fi, "Fiyatlar ne kadar?", "Filomuzda {arac-sayisi} araç var ve günlük fiyatlar {en-dusuk-fiyat}'den başlıyor. Tarih seçtiğinizde her aracın toplam fiyatını görürsünüz.", "/Araclar?Siralama=fiyat-artan", "Ucuzdan pahalıya", "ücret kaç para günlük tutar", true);
+        Ekle(f, fi, "Depozito ne kadar, ne zaman iade edilir?", "Depozito aracı teslim alırken alınır, araç sorunsuz iade edilince geri verilir. Araç sınıfına göre:\n{depozito-listesi}", null, null, "provizyon bloke teminat depozit", true);
+        Ekle(f, fi, "Nasıl ödeme yaparım?", "Üyelik ve rezervasyonda kart bilgisi istemiyoruz. Ödeme şubede nakit, kart ya da havale ile yapılır; toplam tutarı rezervasyon özetinde baştan görürsünüz.", null, null, "kredi kartı nakit havale taksit fatura");
+        Ekle(f, fi, "İndirim ve kampanyalar neler?", "{kampanya-listesi}\nAyrıca {haftalik-gun} gün ve üzerinde {haftalik-indirim}, {aylik-gun} gün ve üzerinde {aylik-indirim} indirim kendiliğinden uygulanır.", "/Araclar?SadeceIndirimli=true", "İndirimli araçlar", "öğretmen öğrenci meslek emekli memur promosyon kupon", true);
+        Ekle(f, fi, "Gizli ücret var mı?", "Hayır. Kira bedeli, seçtiğiniz ek hizmetler ve varsa tek yön ücreti rezervasyon özetinde baştan görünür. Sonradan yalnızca geç iade, eksik yakıt ya da hasar olursa ücret çıkar.", "/Sayfa/kiralama-kosullari", "Kiralama koşulları", "ekstra ek ücret masraf komisyon");
+
+        const string s = "Şartlar ve belgeler", si = "bi-card-checklist";
+        Ekle(s, si, "Hangi belgeler gerekli?", "• Geçerli sürücü belgeniz\n• Kimliğiniz (yabancı misafirlerimiz için pasaport)\nAslını teslimde kontrol ederiz, kopyasını saklamayız.", null, null, "evrak ehliyet kimlik pasaport gerekli", true);
+        Ekle(s, si, "Yaş ve ehliyet şartı nedir?", "Araç sınıfına göre en az yaş ve ehliyet süresi:\n{yas-listesi}", null, null, "yaşım kaç yaş genç sürücü ehliyet yılı 18 19 20 21");
+        Ekle(s, si, "Ek sürücü ekleyebilir miyim?", "Evet, rezervasyon adımında \"Ek Sürücü\" hizmetini seçebilirsiniz. Ek sürücü de aynı yaş ve ehliyet şartlarına uymalıdır.", null, null, "ikinci sürücü eşim arkadaşım kullanabilir");
+        Ekle(s, si, "Ek hizmetler neler?", "Rezervasyon adımında ekleyebilecekleriniz:\n{ekstra-listesi}", null, null, "bebek koltuğu çocuk navigasyon wifi zincir kasko");
+
+        const string t = "Teslim ve iade", ti = "bi-geo-alt";
+        Ekle(t, ti, "Şubeleriniz nerede?", "{sube-listesi}", "/#subeler", "Şubeler", "adres konum havalimanı ofis yeriniz", true);
+        Ekle(t, ti, "Aracı başka şubeye bırakabilir miyim?", "Evet. Farklı şubeye iadede {tek-yon} tek yön ücreti alınır ve rezervasyon özetinde baştan gösterilir.", null, null, "tek yön farklı şehir bırakma");
+        Ekle(t, ti, "Geç iade edersem ne olur?", "İade saatinden sonra {gecikme-tolerans} dakikaya kadar ek ücret alınmaz. Sonrasında başlayan her gün için günlük ücretin {gecikme-carpani} katı uygulanır. Gecikecekseniz lütfen haber verin.", null, null, "gecikme geciktim geç kaldım saat");
+        Ekle(t, ti, "Yakıt kuralı nedir?", "Aracı teslim aldığınız yakıt seviyesiyle iade edersiniz. Eksik her çeyrek depo için {yakit-ucreti} alınır.", null, null, "benzin mazot depo dolu yakıt");
+        Ekle(t, ti, "Çalışma saatleriniz nedir?", "Çalışma saatlerimiz: {saatler}", null, null, "açık mı kaçta kapanıyor mesai pazar");
+
+        const string y = "Yolda", yi = "bi-cone-striped";
+        Ekle(y, yi, "Kaza yaptım, ne yapmalıyım?", "Geçmiş olsun. Önce güvende olduğunuzdan emin olun; yaralı varsa 112'yi arayın.\n• Aracı güvenli bir yere alın, reflektör koyun.\n• Karşı tarafla tutanak düzenleyin, fotoğraf çekin.\n• Aracı bizden habersiz tamire vermeyin, hemen {telefon} numarasını arayın.", null, null, "çarptım hasar tutanak kaza çizik", true);
+        Ekle(y, yi, "Araç arızalandı / yolda kaldım", "Aracı güvenli bir yere çekin ve {telefon} numarasını arayın; yol yardım yönlendirelim.", null, null, "arıza bozuldu lastik patladı çekici akü");
+        Ekle(y, yi, "Kilometre sınırı var mı?", "Fiyat hesabımızda kilometre aşım ücreti yoktur. Çok uzun bir yol planlıyorsanız temsilcimize danışabilirsiniz.", null, null, "km limit kilometre aşım");
+        Ekle(y, yi, "HGS ve trafik cezaları nasıl ödenir?", "Otoyol ve köprü geçişleri ile trafik cezaları, kiralama süresinde aracı kullanan kişiye yansıtılır.", null, null, "ogs otoyol köprü geçiş ceza radar");
+
+        const string h = "Üyelik ve güvenlik", hi = "bi-person-lock";
+        Ekle(h, hi, "Nasıl üye olurum?", "Üyelik ücretsizdir ve bir dakika sürer; kart bilgisi istenmez.", "/Hesap/Kayit", "Üye ol", "kayıt hesap açma üyelik");
+        Ekle(h, hi, "Şifremi unuttum", "Giriş sayfasındaki \"Şifremi unuttum\" ile e-postanıza yenileme bağlantısı gönderebilirsiniz. Gelmezse gereksiz klasörüne bakın.", "/Hesap/SifremiUnuttum", "Şifremi yenile", "giremiyorum giriş yapamıyorum parola");
+        Ekle(h, hi, "Kişisel verilerim güvende mi?", "Verileriniz yalnızca kiralama için kullanılır, satılmaz. Giriş yaptıktan sonra Hesabım → \"Verilerimi indir\" ile kopyasını alabilirsiniz.", "/Sayfa/kvkk", "Aydınlatma metni", "kvkk gizlilik çerez hesabımı sil veri");
+        await vt.SaveChangesAsync();
+        return $"{sira / 10} soru";
     }
 
     // ------------------------------------------------------------------ HAZIR YANITLAR

@@ -350,8 +350,9 @@ body:not(.vitrin) .sifre-oner { border: 0; background: none; padding: .25rem 0; 
 /* ---------- Canlı destek (Yönetim → Canlı Destek) ---------- */
 .btn .destek-zil-sayi { position: absolute; top: -6px; right: -6px; }
 .destek { display: grid; grid-template-columns: 310px minmax(0, 1fr) 300px; gap: 1rem; height: calc(100dvh - 130px); min-height: 480px; }
-.destek > .card { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.destek > .card { overflow: clip; display: flex; flex-direction: column; min-height: 0; }
 .destek-liste-ust { padding: 1rem; border-bottom: 1px solid var(--cizgi); }
+.destek-liste-ust .btn-group { flex-wrap: nowrap; } .destek-liste-ust .btn-group .btn { padding-inline: .25rem; font-size: .78rem; min-width: 0; }
 .destek-liste-ust .btn.active { background: var(--ana); color: #fff; border-color: var(--ana); }
 .destek-satirlar { flex: 1; overflow-y: auto; }
 .destek-satir { width: 100%; display: flex; gap: .75rem; align-items: flex-start; padding: .85rem 1rem; text-align: left; border: 0; border-bottom: 1px solid var(--cizgi); background: transparent; color: var(--yazi); transition: background-color .2s; }
@@ -364,6 +365,9 @@ body:not(.vitrin) .sifre-oner { border: 0; background: none; padding: .25rem 0; 
 .destek-satir .etiket { padding: .1rem .5rem; border-radius: 999px; background: var(--yuzey-2); border: 1px solid var(--cizgi); font-weight: 600; }
 .destek-satir .etiket.bekliyor { background: color-mix(in srgb, var(--kirmizi) 14%, transparent); color: var(--kirmizi); border-color: transparent; } .destek-satir .etiket.canli { background: color-mix(in srgb, var(--yesil) 14%, transparent); color: var(--yesil); border-color: transparent; }
 .destek-satir .yildiz { color: #d97706; font-weight: 600; }
+.engel-satir { cursor: default; } .engel-satir .son { white-space: normal; overflow-wrap: anywhere; } .engel-dugmeler { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+.engel-kutu { display: grid; gap: .35rem; padding: .7rem .85rem; border-radius: 12px; background: color-mix(in srgb, var(--kirmizi) 12%, transparent); color: var(--yazi); font-size: .86rem; } .engel-kutu b { color: var(--kirmizi); }
+.engel-sureler { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: .5rem; } .engel-sureler .btn { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; } .engel-sureler .btn-check:checked + .btn { background: var(--kirmizi); border-color: var(--kirmizi); color: #fff; } .engel-sureler .btn-check:focus-visible + .btn { outline: 2px solid var(--ana-yazi); outline-offset: 2px; }
 .destek-bos { flex: 1; display: grid; place-content: center; justify-items: center; gap: .5rem; padding: 2rem 1rem; text-align: center; color: var(--soluk); } .destek-bos i { font-size: 2.2rem; opacity: .5; } .destek-bos p { margin: 0; }
 .destek-ust { display: flex; align-items: center; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid var(--cizgi); }
 .destek:not(.gorusme-acik) .destek-ust, .destek:not(.gorusme-acik) .destek-mesajlar, .destek:not(.gorusme-acik) .destek-yaz { display: none; }
@@ -395,4 +399,4 @@ body:not(.vitrin) .sifre-oner { border: 0; background: none; padding: .25rem 0; 
     body:not(.vitrin) .form-control, body:not(.vitrin) .form-select { font-size: 16px; }
 }
 .yonetim-ust > form { min-width: 0; } .yonetim-ust .btn-ikon { flex: none; } .destek-ust .btn { display: inline-flex; align-items: center; white-space: nowrap; flex: none; } .destek-ust .btn[hidden] { display: none; }
-@media (max-width: 575.98px) { .yonetim-ust { gap: .5rem; } .yonetim-ust .input-group-text { display: none; } .destek-ust .btn i { margin: 0 !important; } .destek-ust [data-kapat] { font-size: 0; } .destek-ust [data-kapat] i { font-size: 1rem; } .yonetim-icerik:has(.destek) { padding: .5rem; } }
+@media (max-width: 575.98px) { .yonetim-ust { gap: .5rem; } .yonetim-ust .input-group-text { display: none; } .destek-ust .btn i { margin: 0 !important; } .destek-ust [data-kapat] { font-size: 0; }  .destek-ust [data-kapat] i { font-size: 1rem; } .yonetim-icerik:has(.destek) { padding: .5rem; } }

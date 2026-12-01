@@ -19,7 +19,7 @@ namespace AracKiralama.Servisler;
 /// <summary>Asistan mesajının altındaki düğme: adres varsa sayfaya gider, mesaj varsa onu yazar.</summary>
 public record SohbetDugmesi(string Yazi, string? Adres = null, string? Mesaj = null);
 
-public class SohbetServisi(VeriTabani vt, SohbetMerkezi merkez, AsistanServisi asistan, SiteAyarlari ayarlar)
+public class SohbetServisi(VeriTabani vt, SohbetMerkezi merkez, AsistanServisi asistan, SiteAyarlari ayarlar, YasakServisi yasaklar)
 {
     public const int EnUzunMesaj = 1000, SaklamaGunu = 180;
 
@@ -58,14 +58,14 @@ public class SohbetServisi(VeriTabani vt, SohbetMerkezi merkez, AsistanServisi a
     }
 
     // ------------------------------------------------------------------ MÜŞTERİ
-    public async Task<SohbetGorusmesi> BaslatAsync(string anahtar, string? kullaniciId)
+    public async Task<SohbetGorusmesi> BaslatAsync(string anahtar, string? kullaniciId, string? bilinenAd = null)
     {
-        var g = new SohbetGorusmesi { AnahtarOzeti = Ozet(anahtar), KullaniciId = kullaniciId };
+        var g = new SohbetGorusmesi { AnahtarOzeti = Ozet(anahtar), KullaniciId = kullaniciId, Ad = bilinenAd };
         if (kullaniciId != null) g.Kullanici = await vt.Users.FindAsync(kullaniciId);
         if (g.Kullanici == null) g.KullaniciId = null;
         vt.SohbetGorusmeleri.Add(g);
-        MesajEkle(g, SohbetGonderen.Asistan, Karsilama(g.Kullanici?.Ad, ayarlar));
-        g.AdSoruldu = g.Kullanici == null;
+        MesajEkle(g, SohbetGonderen.Asistan, Karsilama(g.Kullanici?.Ad ?? bilinenAd, ayarlar));
+        g.AdSoruldu = g.Kullanici == null && bilinenAd == null;
         await vt.SaveChangesAsync();
         merkez.Hatirlat(g.AnahtarOzeti, g.Id, g.KullaniciId);
         return g;
@@ -80,8 +80,6 @@ public class SohbetServisi(VeriTabani vt, SohbetMerkezi merkez, AsistanServisi a
     {
         metin = Maskele(metin.Trim());
         if (metin.Length > EnUzunMesaj) metin = metin[..EnUzunMesaj];
-        if (g.Durum == SohbetDurumu.Kapali) { g.Durum = SohbetDurumu.Asistan; g.UstlenenId = null; g.Ustlenen = null; g.KapanisTarihi = null; g.AnlasilmayanSayisi = 0; g.Puan = null; }
-
         g.SonSayfa = sayfa is { Length: > 0 } && sayfa[0] == '/' ? sayfa[..Math.Min(120, sayfa.Length)] : g.SonSayfa;
         MesajEkle(g, SohbetGonderen.Musteri, metin);
         merkez.YazmayiBirakti(g.Id, temsilci: false);
@@ -101,15 +99,27 @@ public class SohbetServisi(VeriTabani vt, SohbetMerkezi merkez, AsistanServisi a
             }
             else MesajEkle(g, SohbetGonderen.Asistan, cevap.Metin, dugmeler: cevap.Dugmeler);
         }
-        else g.OkunmamisTemsilci++;
+        else
+        {
+            // Doğrudan temsilciye bağlanan ziyaretçi adını söylerse (karşılamada sorulmuştu) görüşmeye yazılır
+            if (g.AdSoruldu && g.Ad == null && g.Kullanici == null && AsistanServisi.AdBul(metin, AsistanServisi.Sadelestir(metin).Split(' ')) is { } ad) g.Ad = ad;
+            g.OkunmamisTemsilci++;
+        }
         await KaydetAsync(g);
     }
 
     /// <summary>Müşteri "Temsilciye bağlan"a bastı.</summary>
-    public async Task TemsilciIsteAsync(SohbetGorusmesi g)
+    public async Task TemsilciIsteAsync(SohbetGorusmesi g, string? soru = null, string? sayfa = null)
     {
-        if (g.Durum is SohbetDurumu.Bekliyor or SohbetDurumu.Canli) return;
-        g.KapanisTarihi = null;
+        if (g.Durum != SohbetDurumu.Asistan) return;
+        if (sayfa is { Length: > 0 } && sayfa[0] == '/') g.SonSayfa = sayfa[..Math.Min(120, sayfa.Length)];
+        if (!string.IsNullOrWhiteSpace(soru))   // hazır sorunun cevabı yetmedi: temsilci neyi sorduğunu görsün
+        {
+            var temiz = Maskele(soru.Trim());
+            g.Konu ??= temiz[..Math.Min(120, temiz.Length)];
+            MesajEkle(g, SohbetGonderen.Musteri, $"\"{temiz[..Math.Min(160, temiz.Length)]}\" konusunda yardım istiyorum.");
+            g.OkunmamisTemsilci++;
+        }
         TemsilciyeAktar(g, null);
         await KaydetAsync(g);
     }
@@ -192,15 +202,63 @@ public class SohbetServisi(VeriTabani vt, SohbetMerkezi merkez, AsistanServisi a
         g.Durum = SohbetDurumu.Kapali;
         g.KapanisTarihi = DateTime.Now;
         g.OkunmamisTemsilci = 0;
-        MesajEkle(g, SohbetGonderen.Sistem, $"Görüşme {temsilci.Ad} tarafından tamamlandı. Yeni bir sorunuz olursa yazmanız yeterli.");
+        MesajEkle(g, SohbetGonderen.Sistem, $"Görüşme {temsilci.Ad} tarafından sonlandırıldı. Yeni bir sorunuz olursa yeni görüşme başlatabilirsiniz.");
         await KaydetAsync(g);
     }
 
+    /// <summary>
+    /// Görüşmeyi kapatır ve kişiyi sohbetten engeller. Hata varsa sebebini, yoksa ne engellendiğini döndürür.
+    /// ipDahil: aynı internet bağlantısından gelen HERKES engellenir (okul, iş yeri, mobil operatör paylaşımlı olabilir).
+    /// </summary>
+    public async Task<(bool Tamam, string Mesaj)> EngelleAsync(SohbetGorusmesi g, Kullanici kim, string sure, string sebep, string? not, bool ipDahil)
+    {
+        if (!YasakServisi.SureGecerli(sure) || !YasakServisi.Sebepler.Contains(sebep)) return (false, "Süre ya da sebep geçersiz.");
+        if (g.KullaniciId != null)
+        {
+            var yonetim = new[] { Roller.SuperAdmin, Roller.Admin, Roller.Personel };
+            if (await (from ur in vt.UserRoles join r in vt.Roles on ur.RoleId equals r.Id where ur.UserId == g.KullaniciId && yonetim.Contains(r.Name!) select ur).AnyAsync())
+                return (false, "Yönetim ekibinden biri engellenemez.");
+        }
+        var ip = ipDahil && YasakServisi.IpEngellenebilir(g.SonIp) ? g.SonIp : null;
+        var sonMesaj = await vt.SohbetMesajlari.Where(m => m.GorusmeId == g.Id && m.Gonderen == SohbetGonderen.Musteri).OrderByDescending(m => m.Id).Select(m => m.Metin).FirstOrDefaultAsync();
+        var y = new SohbetYasagi
+        {
+            Ip = ip, AnahtarOzeti = g.AnahtarOzeti, KullaniciId = g.KullaniciId, KisiAdi = g.GorunenAd, Sebep = sebep, GorusmeId = g.Id,
+            Not = string.IsNullOrWhiteSpace(not) ? null : not.Trim()[..Math.Min(300, not.Trim().Length)], SonMesaj = sonMesaj?[..Math.Min(300, sonMesaj.Length)],
+            Bitis = YasakServisi.Bitis(sure, DateTime.Now), EngelleyenAdi = kim.TamAd
+        };
+        vt.SohbetYasaklari.Add(y);
+        g.Durum = SohbetDurumu.Kapali;
+        g.KapanisTarihi = DateTime.Now;
+        g.OkunmamisTemsilci = 0;
+        MesajEkle(g, SohbetGonderen.Sistem, "Görüşme, kurallara aykırı davranış nedeniyle sonlandırıldı.");
+        MesajEkle(g, SohbetGonderen.Not, $"{kim.Ad} bu kişiyi engelledi: {YasakServisi.Sureler.First(x => x.Kod == sure).Ad}, {sebep}. {(ip != null ? "IP + " : "")}{(g.KullaniciId != null ? "hesap + " : "")}tarayıcı.", kim.Ad);
+        await vt.SaveChangesAsync();
+        yasaklar.Yenile();          // önce liste yenilensin, sonra müşteriye haber gitsin
+        merkez.Degisti(g.Id);
+        return (true, $"{g.GorunenAd} engellendi ({YasakServisi.Sureler.First(x => x.Kod == sure).Ad})." + (ipDahil && ip == null ? " IP adresi engellenemedi (paylaşımlı / belirsiz adres); hesabı ve tarayıcısı engellendi." : ""));
+    }
+
+    /// <summary>Engeli kaldırır (kayıt silinmez, kim kaldırdığı görünür).</summary>
+    public async Task<bool> EngelKaldirAsync(int yasakId, Kullanici kim)
+    {
+        var y = await vt.SohbetYasaklari.FindAsync(yasakId);
+        if (y == null || y.KaldirilmaTarihi != null) return false;
+        y.KaldirilmaTarihi = DateTime.Now;
+        y.KaldiranAdi = kim.TamAd;
+        await vt.SaveChangesAsync();
+        yasaklar.Yenile();
+        if (y.GorusmeId is { } id) merkez.Degisti(id);
+        return true;
+    }
+
     /// <summary>180 günden eski görüşmeleri siler (mesajları da gider). GecikmeKontrolu günde bir çağırır.</summary>
-    public static Task<int> EskileriSilAsync(VeriTabani vt, CancellationToken iptal)
+    public static async Task<int> EskileriSilAsync(VeriTabani vt, CancellationToken iptal)
     {
         var sinir = DateTime.Now.AddDays(-SaklamaGunu);
-        return vt.SohbetGorusmeleri.Where(g => g.SonMesajTarihi < sinir).ExecuteDeleteAsync(iptal);
+        // Süresi 180 gün önce dolmuş / kaldırılmış engeller de silinir (sınırsız ve geçerli olanlar kalır)
+        await vt.SohbetYasaklari.Where(y => (y.Bitis != null && y.Bitis < sinir) || (y.KaldirilmaTarihi != null && y.KaldirilmaTarihi < sinir)).ExecuteDeleteAsync(iptal);
+        return await vt.SohbetGorusmeleri.Where(g => g.SonMesajTarihi < sinir).ExecuteDeleteAsync(iptal);
     }
 
     // ------------------------------------------------------------------ ORTAK

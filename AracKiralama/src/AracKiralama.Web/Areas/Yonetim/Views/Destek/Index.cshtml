@@ -15,12 +15,16 @@
 
     <section class="destek-liste card">
         <div class="destek-liste-ust">
-            <h1 class="h5 mb-2"><i class="bi bi-chat-dots me-2"></i>Canlı Destek</h1>
+            <div class="d-flex align-items-center mb-2">
+                <h1 class="h5 mb-0 me-auto"><i class="bi bi-chat-dots me-2"></i>Canlı Destek</h1>
+                <a href="/Yonetim/DestekSorulari" class="btn btn-sade btn-sm" title="Müşterinin bastığı hazır sorular"><i class="bi bi-question-circle me-1"></i>Sorular</a>
+            </div>
             <input type="search" class="form-control form-control-sm mb-2" placeholder="Ad ya da konu ara…" data-ara aria-label="Görüşme ara" />
             <div class="btn-group btn-group-sm w-100" role="group" aria-label="Görüşme filtresi">
                 <button type="button" class="btn btn-sade active" data-filtre="acik" aria-pressed="true">Açık</button>
                 <button type="button" class="btn btn-sade" data-filtre="asistan" aria-pressed="false">Asistanla</button>
                 <button type="button" class="btn btn-sade" data-filtre="kapali" aria-pressed="false">Kapanan</button>
+                <button type="button" class="btn btn-sade" data-filtre="engelli" aria-pressed="false">Engelli</button>
             </div>
         </div>
         <div class="destek-satirlar" data-liste><div class="destek-bos"><span class="spinner-border spinner-border-sm"></span></div></div>
@@ -32,7 +36,8 @@
             <div class="min-w-0 flex-grow-1"><b data-ad class="text-truncate d-block"></b><small class="text-muted" data-durum></small></div>
             <button type="button" class="btn btn-primary btn-sm" data-ustlen hidden><i class="bi bi-hand-index me-1"></i>Üstlen</button>
             <button type="button" class="btn btn-sade btn-sm" data-birak hidden title="Başka temsilciye bırak"><i class="bi bi-arrow-left-right"></i></button>
-            <button type="button" class="btn btn-sade btn-sm" data-kapat hidden><i class="bi bi-check2-circle me-1"></i>Tamamla</button>
+            <button type="button" class="btn btn-sade btn-sm" data-kapat hidden title="Görüşmeyi sonlandır"><i class="bi bi-x-circle me-1"></i>Sonlandır</button>
+            <button type="button" class="btn btn-sade btn-sm text-danger" data-engelle title="Kişiyi engelle" aria-label="Kişiyi engelle"><i class="bi bi-slash-circle"></i></button>
             <button type="button" class="btn btn-sade btn-ikon btn-sm destek-hazir-ac" data-hazir-ac aria-label="Hazır yanıtlar"><i class="bi bi-lightning-charge"></i></button>
         </header>
         <div class="destek-bos destek-sec"><i class="bi bi-chat-square-text"></i><p>Soldan bir görüşme seçin.<br /><span class="text-muted small">Asistanın çözemediği ya da temsilci isteyenler "bekliyor" olarak en üstte çıkar.</span></p></div>
@@ -73,5 +78,29 @@
             @if (hazirlar.Count == 0) { <p class="small text-muted">Henüz hazır yanıt yok. <a href="/Yonetim/HazirYanitlar/Ekle">Ekle</a></p> }
         </div>
     </aside>
+</div>
+@* ENGELLEME PENCERESİ: süre + sebep. Kurallar: Servisler/Sohbet/YasakServisi.cs *@
+<div class="modal fade" id="engel-penceresi" tabindex="-1" aria-labelledby="engel-baslik" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><form class="modal-content" data-engel-form>
+        <div class="modal-header"><h2 class="modal-title h5" id="engel-baslik"><i class="bi bi-slash-circle text-danger me-2"></i><span data-engel-ad></span> engellensin mi?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+        <div class="modal-body d-grid gap-3">
+            <div>
+                <div class="form-label">Süre</div>
+                <div class="engel-sureler">
+                    @foreach (var (kod, ad) in YasakServisi.Sureler)
+                    {
+                        <input type="radio" class="btn-check" name="sure" id="sure-@kod" value="@kod" checked="@(kod == "1")" autocomplete="off" /><label class="btn btn-sade" for="sure-@kod">@ad</label>
+                    }
+                </div>
+            </div>
+            <div><label class="form-label" for="engel-sebep">Sebep <span class="text-muted fw-normal small">(müşteri görür)</span></label>
+                <select class="form-select" id="engel-sebep" name="sebep">@foreach (var s in YasakServisi.Sebepler) { <option>@s</option> }</select></div>
+            <div><label class="form-label" for="engel-not">Not <span class="text-muted fw-normal small">(isteğe bağlı, sadece ekip görür)</span></label><input class="form-control" id="engel-not" name="not" maxlength="300" /></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="engel-ip" name="ip" checked /><label class="form-check-label" for="engel-ip">IP adresini de engelle <span class="text-muted small" data-engel-ip></span></label>
+                <div class="form-text">Aynı internet bağlantısını kullanan <b>herkes</b> sohbete yazamaz (ev, okul, iş yeri, bazen mobil operatör). Kapalıyken sadece bu kişinin hesabı ve tarayıcısı engellenir.</div></div>
+            <div class="alert alert-warning small py-2 mb-0" data-engel-uyari hidden></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-sade" data-bs-dismiss="modal">Vazgeç</button><button class="btn btn-danger">Engelle ve sonlandır</button></div>
+    </form></div>
 </div>
 @section Scripts { <script src="~/js/destek.js" asp-append-version="true"></script> }

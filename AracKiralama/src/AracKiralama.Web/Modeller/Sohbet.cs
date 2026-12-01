@@ -50,6 +50,7 @@ public class SohbetGorusmesi
     public bool AdSoruldu { get; set; }
     [MaxLength(120)] public string? SonSayfa { get; set; }   // müşteri hangi sayfada yazıyor (/Araclar/Detay/5)
     [MaxLength(120)] public string? Konu { get; set; }       // ilk sorunun kısa hâli (listede görünür)
+    [MaxLength(64)] public string? SonIp { get; set; }  // engelleme için (görüşmeyle birlikte 180 gün sonra silinir)
     public int? Puan { get; set; }                      // 1-5, sohbet bitince
     [MaxLength(300)] public string? PuanNotu { get; set; }
 

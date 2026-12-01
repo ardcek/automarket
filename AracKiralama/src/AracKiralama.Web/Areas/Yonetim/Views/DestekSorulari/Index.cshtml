@@ -1,0 +1,37 @@
+@* HAZIR SORULAR: müşterinin yardım penceresinde bastığı sorular. Yararlı / yararsız oyları hangi cevabın zayıf olduğunu gösterir. *@
+@model List<DestekSorusu>
+@{ ViewData["Title"] = "Hazır Sorular"; }
+<div class="sayfa-baslik">
+    <div><a href="/Yonetim/Destek" class="small"><i class="bi bi-arrow-left me-1"></i>Canlı Destek</a><h1 class="mt-1">Hazır Sorular</h1><div class="alt-yazi">Sitedeki yardım penceresinde basılan sorular. Asistan da yazılan soruları buradan cevaplar.</div></div>
+    <a asp-action="Ekle" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Yeni soru</a>
+</div>
+@foreach (var grup in Model.GroupBy(s => s.Grup))
+{
+    <div class="card mb-3">
+        <div class="card-body d-flex align-items-center gap-2 pb-2">
+            <i class="bi @(grup.Select(s => s.Ikon).FirstOrDefault(i => !string.IsNullOrEmpty(i)) ?? "bi-question-circle")"></i><h2 class="h6 mb-0">@grup.Key</h2>
+            <a asp-action="Ekle" asp-route-grup="@grup.Key" class="btn btn-sade btn-sm ms-auto"><i class="bi bi-plus-lg"></i> Soru ekle</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Soru</th><th>Cevap</th><th>İşe yaradı mı?</th><th>Durum</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var s in grup)
+                    {
+                        var toplam = s.EvetSayisi + s.HayirSayisi;
+                        <tr>
+                            <td><b>@s.Soru</b>@if (s.OneCikan) { <span class="badge rounded-pill text-bg-primary ms-1">Öne çıkan</span> }</td>
+                            <td class="small text-muted" style="max-width:420px">@(s.Cevap.Length > 140 ? s.Cevap[..140] + "…" : s.Cevap)</td>
+                            <td class="text-nowrap">@if (toplam == 0) { <span class="text-muted">-</span> } else { <span class="text-success">👍 @s.EvetSayisi</span> <span class="text-danger ms-2">👎 @s.HayirSayisi</span> }</td>
+                            <td>@if (s.Aktif) { <span class="durum durum-onaylandi">Yayında</span> } else { <span class="durum">Kapalı</span> }</td>
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Duzenle" asp-route-id="@s.Id" class="btn btn-sade btn-sm">Düzenle</a>
+                                <form asp-action="Sil" asp-route-id="@s.Id" method="post" class="d-inline"><button class="btn btn-sade btn-sm text-danger" data-onay="Bu soru silinsin mi?" aria-label="Sil"><i class="bi bi-trash"></i></button></form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

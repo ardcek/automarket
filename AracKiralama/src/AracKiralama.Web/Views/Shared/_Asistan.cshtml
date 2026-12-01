@@ -1,34 +1,49 @@
-@* SİTE ASİSTANI ve CANLI DESTEK penceresi (sağ alt). Telefonda tam ekran açılır.
+@* YARDIM PENCERESİ (sağ alt; telefonda tam ekran). Sıra:
+     1) Hazır sorular: müşteri konuya, sonra soruya basar (panel: Canlı Destek → Hazır sorular)
+     2) Yetmezse sanal asistana yazar   3) O da yetmezse temsilciye bağlanır (panel: Canlı Destek)
    Davranış: wwwroot/js/asistan.js · görünüm: wwwroot/css/asistan.css · sunucu: Controllers/SohbetController.cs
    Aç / kapa, asistanın adı, marka, temsilci saatleri: Yönetim → Ayarlar → Canlı Destek. *@
 @{
     var a = Icerik.Ayarlar;
     var aydinlatma = Icerik.Sayfalar.Any(s => s.Adres == "destek-aydinlatma");
 }
-<button class="asistan-ac" type="button" data-asistan-ac aria-label="Canlı destek penceresini aç" aria-expanded="false" aria-controls="asistan">
+<button class="asistan-ac" type="button" data-asistan-ac aria-label="Yardım penceresini aç" aria-expanded="false" aria-controls="asistan">
     <span class="asistan-ikon" aria-hidden="true"><i class="bi bi-chat-dots-fill"></i></span>
     <span class="asistan-yazi">Yardım</span>
     <span class="asistan-rozet" hidden></span>
 </button>
 
-<section class="asistan" id="asistan" role="dialog" aria-label="Canlı destek" hidden data-asistan data-ad="@a.AsistanAdi" data-marka="@a.DestekMarkasi">
+<section class="asistan" id="asistan" role="dialog" aria-label="Yardım ve canlı destek" hidden data-asistan data-gorunum="sss"
+         data-ad="@a.AsistanAdi" data-marka="@a.DestekMarkasi" data-uye="@(User.Identity?.IsAuthenticated == true ? "1" : "")">
     <header class="asistan-ust">
+        <button type="button" data-asistan-geri aria-label="Geri" hidden><i class="bi bi-arrow-left"></i></button>
         <span class="asistan-avatar" aria-hidden="true"><span class="araba-ikon"></span></span>
         <div class="min-w-0 flex-grow-1">
-            <b data-asistan-baslik>@a.AsistanAdi</b>
-            <small data-asistan-durum>@a.DestekMarkasi sanal asistanı</small>
+            <b data-asistan-baslik>@a.DestekMarkasi Yardım</b>
+            <small data-asistan-durum>Size yardımcı olalım</small>
         </div>
-        <button type="button" data-asistan-temsilci title="Temsilciye bağlan" aria-label="Temsilciye bağlan"><i class="bi bi-headset"></i></button>
+        <button type="button" data-asistan-temsilci title="Temsilciye bağlan" aria-label="Temsilciye bağlan" hidden><i class="bi bi-headset"></i></button>
         <button type="button" data-asistan-bitir title="Görüşmeyi bitir" aria-label="Görüşmeyi bitir" hidden><i class="bi bi-check2-circle"></i></button>
         <button type="button" data-asistan-kapat aria-label="Pencereyi kapat"><i class="bi bi-x-lg"></i></button>
     </header>
+
+    @* 1) HAZIR SORULAR (asistan.js çizer) *@
+    <div class="asistan-sss" data-asistan-sss tabindex="-1"></div>
+    <div class="asistan-sss-alt" data-asistan-sss-alt>
+        <button type="button" data-asistan-yaz><i class="bi bi-chat-text" aria-hidden="true"></i><span><b>Sanal asistana yaz</b><small>Anında cevap</small></span></button>
+        <button type="button" data-asistan-insan><i class="bi bi-headset" aria-hidden="true"></i><span><b>Temsilciye bağlan</b><small>Gerçek bir kişi</small></span></button>
+    </div>
+    <p class="asistan-engel" data-asistan-engel role="alert" hidden></p>
+
+    @* 2-3) YAZIŞMA *@
     <div class="asistan-baglanti" role="status" hidden><span class="spinner-border spinner-border-sm"></span> Bağlantı bekleniyor…</div>
     <div class="asistan-mesajlar" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
-    <div class="asistan-oneriler" aria-label="Hazır sorular"></div>
+    <div class="asistan-oneriler" aria-label="Hazır cevaplar"></div>
     <form class="asistan-yaz" autocomplete="off">
         <label class="visually-hidden" for="asistan-metin">Mesajınız</label>
         <textarea id="asistan-metin" rows="1" maxlength="1000" placeholder="Mesajınızı yazın…" enterkeyhint="send"></textarea>
         <button type="submit" aria-label="Gönder" disabled><i class="bi bi-send-fill"></i></button>
     </form>
+    <div class="asistan-yeni" data-asistan-yeni hidden><button type="button" class="btn btn-primary w-100"><i class="bi bi-arrow-repeat me-1"></i>Yeni görüşme başlat</button></div>
     <p class="asistan-not"><i class="bi bi-shield-lock" aria-hidden="true"></i>T.C. kimlik, kart ya da şifre yazmayın.@if (aydinlatma) { <text> </text><a href="/Sayfa/destek-aydinlatma" target="_blank">Aydınlatma metni</a> }</p>
 </section>

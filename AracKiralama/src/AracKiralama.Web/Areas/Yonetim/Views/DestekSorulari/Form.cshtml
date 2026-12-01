@@ -1,0 +1,26 @@
+@model DestekSorusu
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Yeni soru" : "Soruyu düzenle";
+    var gruplar = (List<string>)ViewBag.Gruplar;
+}
+<div class="sayfa-baslik"><div><a asp-action="Index" class="small"><i class="bi bi-arrow-left me-1"></i>Hazır Sorular</a><h1 class="mt-1">@ViewData["Title"]</h1></div></div>
+<form asp-action="Kaydet" method="post" class="card" style="max-width:820px">
+    <input type="hidden" asp-for="Id" />
+    <div class="card-body row g-3">
+        <div class="col-md-7"><label asp-for="Grup" class="form-label"></label><input asp-for="Grup" class="form-control" list="gruplar" placeholder="Fiyat ve ödeme" /><datalist id="gruplar">@foreach (var g in gruplar) { <option value="@g"></option> }</datalist><span asp-validation-for="Grup"></span><div class="form-text">Yeni bir ad yazarsanız yeni başlık açılır.</div></div>
+        <div class="col-md-5"><label asp-for="Ikon" class="form-label"></label><div class="input-group"><span class="input-group-text"><i id="ikon-onizle" class="bi @(Model.Ikon ?? "bi-question-circle")"></i></span><input asp-for="Ikon" class="form-control" data-ikon-onizle="#ikon-onizle" placeholder="bi-wallet2" /></div></div>
+        <div class="col-12"><label asp-for="Soru" class="form-label"></label><input asp-for="Soru" class="form-control" placeholder="Depozito ne kadar?" /><span asp-validation-for="Soru"></span></div>
+        <div class="col-12"><label asp-for="Cevap" class="form-label"></label><textarea asp-for="Cevap" class="form-control" rows="6"></textarea><span asp-validation-for="Cevap"></span>
+            <div class="form-text">"• " ile başlayan satır madde olur. Kendiliğinden güncel bilgiyle dolanlar: @foreach (var y in DestekSorulari.YerTutucular) { <code class="me-1">@y</code> }</div></div>
+        <div class="col-12"><label asp-for="Anahtarlar" class="form-label"></label><input asp-for="Anahtarlar" class="form-control" placeholder="provizyon bloke teminat" /><div class="form-text">Müşteri bu kelimelerle yazarsa da bu soru bulunur.</div></div>
+        <div class="col-md-6"><label asp-for="DugmeYazi" class="form-label"></label><input asp-for="DugmeYazi" class="form-control" placeholder="Araç bul" /></div>
+        <div class="col-md-6"><label asp-for="DugmeAdres" class="form-label"></label><input asp-for="DugmeAdres" class="form-control" placeholder="/Araclar" /><span asp-validation-for="DugmeAdres"></span></div>
+        <div class="col-md-4"><label asp-for="Sira" class="form-label"></label><input asp-for="Sira" class="form-control" /></div>
+        <div class="col-md-8 d-flex align-items-end gap-4 flex-wrap">
+            <div class="form-check"><input asp-for="OneCikan" class="form-check-input" /><label asp-for="OneCikan" class="form-check-label"></label></div>
+            <div class="form-check"><input asp-for="Aktif" class="form-check-input" /><label asp-for="Aktif" class="form-check-label"></label></div>
+        </div>
+    </div>
+    <div class="card-body border-top text-end"><a asp-action="Index" class="btn btn-sade">Vazgeç</a> <button class="btn btn-primary">Kaydet</button></div>
+</form>
+@section Scripts { <partial name="_FormDogrulama" /> }
