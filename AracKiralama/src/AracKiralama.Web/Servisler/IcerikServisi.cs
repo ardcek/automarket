@@ -81,6 +81,10 @@ public class IcerikServisi
         var a = Ayarlar;
         return metin
             .Replace("{firma}", a.FirmaAdi)
+            .Replace("{unvan}", string.IsNullOrWhiteSpace(a.VeriSorumlusuUnvani) ? $"{a.FirmaAdi} {a.Slogan}".Trim() : a.VeriSorumlusuUnvani)
+            .Replace("{adres}", a.Adres)
+            .Replace("{kvkk-surum}", KvkkMetinleri.Surum)
+            .Replace("{marka}", a.DestekMarkasi)
             .Replace("{telefon}", a.Telefon)
             .Replace("{eposta}", a.Eposta)
             .Replace("{haftalik-gun}", a.HaftalikIndirimGunu.ToString())

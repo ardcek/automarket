@@ -36,6 +36,8 @@ public static class OrnekVeriler
         if (!await vt.SiteAyarlari.AnyAsync()) await IcerikYukleAsync(vt);
         else await EksikSayfalariEkleAsync(vt);
         if (!await vt.Araclar.AnyAsync()) await DemoYukleAsync(vt, servisler.GetRequiredService<UserManager<Kullanici>>());
+        // Sonradan eklenen hazır içerik (KVKK sayfaları, hazır yanıtlar, yeni araçlar): her biri bir kez
+        await Guncellemeler.UygulaAsync(vt, servisler.GetRequiredService<ILoggerFactory>().CreateLogger("Guncelleme"));
     }
 
     /// <summary>
@@ -52,6 +54,7 @@ public static class OrnekVeriler
         await vt.Bakimlar.ExecuteDeleteAsync();
         await vt.AracOzellikDegerleri.ExecuteDeleteAsync();   // özellik tanımları kalır, araçlara ait değerler silinir
         await vt.Araclar.ExecuteDeleteAsync();
+        await vt.SistemKayitlari.Where(k => k.Anahtar == "filo-2026-12").ExecuteDeleteAsync();   // yeni araçlar bir sonraki açılışta yeniden eklenir
         await vt.UserRoles.ExecuteDeleteAsync();
         await vt.Users.ExecuteDeleteAsync();
         await vt.Ekstralar.ExecuteDeleteAsync();
@@ -351,9 +354,9 @@ public static class OrnekVeriler
         return kullanici;
     }
 
-    private static string PlakaUret(string sehir, Random rastgele, HashSet<string> kullanilan)
+    internal static string PlakaUret(string sehir, Random rastgele, HashSet<string> kullanilan)
     {
-        var ilKodu = sehir switch { "Ankara" => "06", "İzmir" => "35", "Antalya" => "07", _ => "34" };
+        var ilKodu = sehir switch { "Ankara" => "06", "İzmir" => "35", "Antalya" => "07", "Bursa" => "16", _ => "34" };
         const string harfler = "ABCDEFGHJKLMNPRSTUVYZ";
         while (true)
         {

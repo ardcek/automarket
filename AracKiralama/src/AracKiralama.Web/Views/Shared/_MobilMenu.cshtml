@@ -1,0 +1,83 @@
+@* TELEFON / TABLET MENÜSÜ (992 px altı): tam ekran. <dialog> olduğu için odak menüde kalır, Esc ile kapanır, arka plan kilitlenir.
+   Açılış hareketi ve görünüm: wwwroot/css/mobil.css · davranış: wwwroot/js/efektler.js → "Telefon menüsü".
+   Yazılar Yönetim → Site Düzenleyici → Menü; sayfalar Yönetim → Sayfalar. Geniş ekrandaki menü: _Layout.cshtml. *@
+@{
+    var a = Icerik.Ayarlar;
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var acikSayfa = ViewContext.RouteData.Values["adres"]?.ToString();
+    var girisVar = User.Identity?.IsAuthenticated == true;
+    var personelMi = User.IsInRole(Roller.Admin) || User.IsInRole(Roller.Personel);
+    var sayfalar = Icerik.Sayfalar.Where(s => s.MenudeGoster).ToList();
+    var gruplar = new HashSet<string>();
+    string Ad(Sayfa s) => string.IsNullOrWhiteSpace(s.MenuAdi) ? s.Baslik : s.MenuAdi;
+    var sira = 0;
+    string Aktif(bool kosul) => kosul ? "aktif" : "";
+}
+<dialog class="mobil-menu" id="mobil-menu" aria-label="Menü">
+    <div class="mm-zemin" aria-hidden="true"></div>
+    <div class="mm-ust">
+        <a class="logo" href="/"><span class="logo-isaret"><i class="bi @a.LogoIkonu"></i></span>@a.FirmaAdi <small>@a.Slogan</small></a>
+        <button class="hamburger acik" type="button" data-mobil-menu-kapat aria-label="Menüyü kapat"><span aria-hidden="true"><i></i><i></i><i></i></span></button>
+    </div>
+
+    <div class="mm-govde">
+        @if (girisVar)
+        {
+            <a class="mm-kisi" href="/Profil" style="--s:@(sira++)">
+                <span class="avatar">@User.Identity!.Name?[..1].ToUpperInvariant()</span>
+                <span class="min-w-0"><b>@Icerik.Metin("menu.hesabim")</b><small>@User.Identity.Name</small></span>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        }
+        <nav aria-label="Site menüsü">
+            <ul class="mm-liste">
+                <li style="--s:@(sira++)"><a class="@Aktif(controller == "AnaSayfa" && acikSayfa == null)" href="/">@Icerik.Metin("menu.anasayfa")</a></li>
+                <li style="--s:@(sira++)"><a class="@Aktif(controller == "Araclar")" href="/Araclar">@Icerik.Metin("menu.araclar")</a></li>
+                @if (a.SubeleriGoster) { <li style="--s:@(sira++)"><a href="/#subeler" data-mobil-menu-kapat>@Icerik.Metin("menu.subeler")</a></li> }
+                @foreach (var sayfa in sayfalar)
+                {
+                    var grup = sayfa.MenuGrubu?.Trim();
+                    if (string.IsNullOrEmpty(grup))
+                    {
+                        <li style="--s:@(sira++)"><a class="@Aktif(sayfa.Adres == acikSayfa)" href="/Sayfa/@sayfa.Adres">@Ad(sayfa)</a></li>
+                    }
+                    else if (gruplar.Add(grup))
+                    {
+                        var altlar = sayfalar.Where(s => s.MenuGrubu?.Trim() == grup).ToList();
+                        <li style="--s:@(sira++)">
+                            <details open="@altlar.Any(s => s.Adres == acikSayfa)">
+                                <summary>@grup<i class="bi bi-plus-lg" aria-hidden="true"></i></summary>
+                                <ul>@foreach (var alt in altlar) { <li><a class="@Aktif(alt.Adres == acikSayfa)" href="/Sayfa/@alt.Adres">@Ad(alt)</a></li> }</ul>
+                            </details>
+                        </li>
+                    }
+                }
+                @if (girisVar)
+                {
+                    @if (personelMi) { <li style="--s:@(sira++)"><a href="/Yonetim">@Icerik.Metin("menu.yonetim")</a></li> }
+                    <li style="--s:@(sira++)"><a href="/Profil">@Icerik.Metin("menu.rezervasyonlarim")</a></li>
+                }
+            </ul>
+        </nav>
+
+        <div class="mm-kutular" style="--s:@(sira++)">
+            <a href="/Araclar"><i class="bi bi-search"></i><span>Araç bul</span></a>
+            @if (a.AsistanGoster) { <button type="button" data-asistan-ac data-mobil-menu-kapat><i class="bi bi-chat-dots"></i><span>Canlı destek</span></button> }
+            @if (!string.IsNullOrWhiteSpace(a.Telefon)) { <a href="tel:@a.Telefon.Replace(" ", "")"><i class="bi bi-telephone"></i><span>Bizi arayın</span></a> }
+            <button type="button" data-tema-degistir><i class="bi bi-moon-stars"></i><span>Tema</span></button>
+        </div>
+    </div>
+
+    <div class="mm-alt" style="--s:@(sira++)">
+        @if (girisVar)
+        {
+            <a class="btn btn-primary btn-lg" href="/Araclar">@Icerik.Metin("anasayfa.hizli-buton")</a>
+            <form asp-area="" asp-controller="Hesap" asp-action="Cikis" method="post"><button class="btn btn-cam btn-lg w-100"><i class="bi bi-box-arrow-right me-1"></i>@Icerik.Metin("menu.cikis")</button></form>
+        }
+        else
+        {
+            <a class="btn btn-primary btn-lg" href="/Hesap/Kayit">@Icerik.Metin("menu.uyeol")</a>
+            <a class="btn btn-cam btn-lg" href="/Hesap/Giris">@Icerik.Metin("menu.giris")</a>
+        }
+    </div>
+</dialog>

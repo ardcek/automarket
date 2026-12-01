@@ -35,6 +35,12 @@ public class Kullanici : IdentityUser
     [NotMapped] public string TamAd => $"{Ad} {Soyad}";
 
     /// <summary>
+    /// Admin hesabı dondurdu mu? (kilit tarihi "sonsuz"). Şifreyi üst üste yanlış girince gelen kısa kilit
+    /// (Program.cs → Lockout, 10 dakika) dondurma sayılmaz.
+    /// </summary>
+    [NotMapped] public bool Dondurulmus => LockoutEnd > DateTimeOffset.UtcNow.AddYears(1);
+
+    /// <summary>
     /// Profil ve Ehliyet sayfasındaki zorunlu alanlardan boş olanlar. Hepsi dolu değilse rezervasyon yapılamaz
     /// (Servisler/RezervasyonServisi.cs) ve profilde "eksik bilgi" uyarısı çıkar.
     /// </summary>

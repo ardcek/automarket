@@ -26,6 +26,9 @@ public static class GuvenlikBasliklari
             basliklar["X-Content-Type-Options"] = "nosniff";
             basliklar["Referrer-Policy"] = "strict-origin-when-cross-origin";
             basliklar["X-Frame-Options"] = "SAMEORIGIN";
+            basliklar["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";   // site bunları hiç kullanmaz
+            basliklar["Cross-Origin-Opener-Policy"] = "same-origin";
+            basliklar["X-Permitted-Cross-Domain-Policies"] = "none";
 
             // Tarayıcı önbelleği: fotoğraflar ve kütüphaneler her sayfada sunucuya yeniden sorulmasın (sayfalar hızlı açılsın).
             // ?v=... ekli css/js (asp-append-version) içerik değişince adresi de değiştiği için 1 yıl saklanabilir.
@@ -45,7 +48,7 @@ public static class GuvenlikBasliklari
             if (!istek.Request.Path.StartsWithSegments("/swagger"))
                 basliklar["Content-Security-Policy"] =
                     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; " +
-                    "font-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
+                    "font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
 
             await sonraki();
         });
@@ -58,7 +61,7 @@ public class TurkceIdentityMesajlari : IdentityErrorDescriber
     public override IdentityError DuplicateEmail(string e) => new() { Code = nameof(DuplicateEmail), Description = $"'{e}' adresiyle kayıtlı bir hesap zaten var." };
     public override IdentityError DuplicateUserName(string k) => new() { Code = nameof(DuplicateUserName), Description = $"'{k}' zaten kullanılıyor." };
     public override IdentityError InvalidEmail(string? e) => new() { Code = nameof(InvalidEmail), Description = "Geçersiz e-posta adresi." };
-    public override IdentityError InvalidUserName(string? k) => new() { Code = nameof(InvalidUserName), Description = "E-posta adresi geçersiz karakter içeriyor." };
+    public override IdentityError InvalidUserName(string? k) => new() { Code = nameof(InvalidEmail), Description = "E-posta adresinde Türkçe harf ya da boşluk olamaz (ı, ş, ğ, İ...)." };
     public override IdentityError PasswordTooShort(int n) => new() { Code = nameof(PasswordTooShort), Description = $"Şifre en az {n} karakter olmalıdır." };
     public override IdentityError PasswordRequiresDigit() => new() { Code = nameof(PasswordRequiresDigit), Description = "Şifre en az bir rakam içermelidir." };
     public override IdentityError PasswordRequiresLower() => new() { Code = nameof(PasswordRequiresLower), Description = "Şifre en az bir küçük harf içermelidir." };

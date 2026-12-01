@@ -6,12 +6,26 @@
     ViewData["Title"] = Model.Baslik;
     ViewData["SaydamMenu"] = true;   // sayfa koyu bantla başlıyor: üst menü en üstte saydam
     var a = Icerik.Ayarlar;
+    var yasal = KvkkMetinleri.YasalAdresler.Contains(Model.Adres);
+    var icindekiler = Model.SoruCevapDuzeni ? new() : Bicim.Basliklar(Model.Icerik);
+    var uzun = icindekiler.Count >= 4;   // uzun metin: yanda "İçindekiler", geniş düzen
+    var genislik = uzun ? "1100px" : "860px";
+    var kardesler = yasal ? Icerik.Sayfalar.Where(s => KvkkMetinleri.YasalAdresler.Contains(s.Adres)).OrderBy(s => Array.IndexOf(KvkkMetinleri.YasalAdresler, s.Adres)).ToList() : new();
 }
 <section class="sayfa-sahne ust-altinda" data-sahne>
     <partial name="_SahneZemini" />
-    <div class="container" style="max-width: 860px"><h1 data-giris style="--i:0">@Model.Baslik</h1></div>
+    <div class="container" style="max-width: @genislik">
+        @if (yasal) { <span class="yasal-rozet" data-giris style="--i:0"><i class="bi bi-shield-check"></i>Kişisel verileriniz güvende</span> }
+        <h1 data-giris style="--i:0">@Model.Baslik</h1>
+    </div>
 </section>
-<div class="container pb-4 icerik-sayfasi" style="max-width: 860px">
+<div class="container pb-4 icerik-sayfasi" style="max-width: @genislik">
+    @if (kardesler.Count > 1)
+    {
+        <nav class="yasal-sekmeler" aria-label="Gizlilik metinleri">
+            @foreach (var k in kardesler) { <a href="/Sayfa/@k.Adres" class="@(k.Adres == Model.Adres ? "aktif" : "")" aria-current="@(k.Adres == Model.Adres ? "page" : null)">@k.Baslik</a> }
+        </nav>
+    }
     @if (Model.SoruCevapDuzeni)
     {
         @* Soru-cevap düzeni (SSS): "## " satırları açılır kapanır sorular olur. İlk soru açık başlar. *@
@@ -31,7 +45,19 @@
     }
     else
     {
-        <div class="card" data-giris style="--i:1"><div class="card-body p-4 p-md-5 icerik-metni">@Bicim.Paragraflar(Icerik.YerTutuculariDoldur(Model.Icerik))</div></div>
+        <div class="@(uzun ? "uzun-metin" : "")">
+            @if (uzun)
+            {
+                <aside class="icindekiler" data-icindekiler>
+                    <details open>
+                        <summary>İçindekiler <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+                        <ol>@foreach (var (capa, baslik) in icindekiler) { <li><a href="#@capa">@System.Text.RegularExpressions.Regex.Replace(baslik, @"^\d+\.\s*", "")</a></li> }</ol>
+                        <button type="button" class="btn btn-sade btn-sm w-100 mt-2" data-yazdir><i class="bi bi-printer me-1"></i>Yazdır / PDF</button>
+                    </details>
+                </aside>
+            }
+            <div class="card" data-giris style="--i:1"><div class="card-body p-4 p-md-5 icerik-metni">@Bicim.Paragraflar(Icerik.YerTutuculariDoldur(Model.Icerik))</div></div>
+        </div>
     }
 
     @if (Model.IletisimKartlari)

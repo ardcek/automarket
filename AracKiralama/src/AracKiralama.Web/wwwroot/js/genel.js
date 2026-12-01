@@ -12,7 +12,9 @@
 //   data-gorsel-onizle="#id"    → dosya seçilince resmi önizler
 //   data-ikon-onizle="#id"      → ikon adı yazılınca ikonu gösterir
 //   data-sifre-goster           → (şifre kutusunun yanındaki buton) şifreyi göster / gizle
-//   data-sifre-gucu="#Sifre"    → şifre yazıldıkça 4 parçalı güç çubuğunu ve yazısını günceller
+//   data-sifre-gucu / data-sifre-oner → şifre gücü ve şifre önerisi (sifre-gucu.js)
+//   data-taslak="ad"            → (form) yazılanlar sekmede saklanır; sayfa yenilenirse geri gelir (şifre HARİÇ)
+//   data-eposta-kontrol         → "gmial.com" gibi yazım hatasında "gmail.com mu demek istediniz?" önerir
 //   data-telefon                → yazarken "0532 123 45 67" biçimine sokar
 //   data-km (+ data-km-min)     → kilometre kutusu: "82.450" biçimi, en az değerden küçükse form gitmez
 //   data-yukleniyor="Yazı..."   → (form) gönderilince buton kilitlenir, dönen ikon ve bu yazı çıkar
@@ -121,27 +123,6 @@ document.querySelectorAll("[data-sifre-goster]").forEach(buton => buton.addEvent
     buton.querySelector("i").className = goster ? "bi bi-eye-slash" : "bi bi-eye";
     kutu.focus();
 }));
-
-// ---- Şifre gücü: uzunluk + harf/rakam karışımı + büyük harf + işaret → 0..4 ----
-document.querySelectorAll("[data-sifre-gucu]").forEach(gosterge => {
-    const kutu = document.querySelector(gosterge.dataset.sifreGucu);
-    const yazi = gosterge.querySelector("small");
-    if (!kutu || !yazi) return;
-    const ilkYazi = yazi.textContent;
-    kutu.addEventListener("input", () => {
-        const s = kutu.value;
-        let puan = 0;
-        if (s.length >= 6) puan++;
-        if (s.length >= 10) puan++;
-        if (/[a-zçğıöşü]/i.test(s) && /\d/.test(s)) puan++;
-        if (/[A-ZÇĞİÖŞÜ]/.test(s) && /[^A-Za-z0-9çğıöşüÇĞİÖŞÜ]/.test(s)) puan++;
-        if (s.length < 6) puan = s.length ? 1 : 0;
-        gosterge.dataset.seviye = puan;
-        yazi.textContent = !s.length ? ilkYazi
-            : s.length < 6 ? `${6 - s.length} karakter daha`
-            : ["", "Zayıf", "Orta: rakam veya büyük harf ekleyin", "İyi", "Güçlü şifre"][puan];
-    });
-});
 
 // ---- Telefon: sadece rakam, "0532 123 45 67" biçiminde ----
 document.querySelectorAll("[data-telefon]").forEach(kutu => kutu.addEventListener("input", () => {
@@ -347,4 +328,54 @@ document.querySelectorAll("[data-ikon-onizle]").forEach(kutu => {
     buton.setAttribute("aria-label", "İkon seç");
     kutu.insertAdjacentElement("afterend", buton);
     buton.addEventListener("click", () => ikonSeciciAc(kutu));
+});
+
+// ---- Form taslağı: kayıt sırasında sayfa yenilenir / bağlantı koparsa yazılanlar kaybolmasın (şifre ASLA saklanmaz) ----
+// Sadece bu sekmede durur (sessionStorage), sekme kapanınca silinir.
+document.querySelectorAll("form[data-taslak]").forEach(form => {
+    const anahtar = "taslak-" + form.dataset.taslak;
+    const alanlar = () => [...form.elements].filter(e => e.name && !["password", "hidden", "file", "submit", "button", "checkbox"].includes(e.type));
+    try {
+        const kayit = JSON.parse(sessionStorage.getItem(anahtar) || "{}");
+        alanlar().forEach(e => { if (!e.value && kayit[e.name]) e.value = kayit[e.name]; });
+    } catch { }
+    form.addEventListener("input", () => {
+        try { sessionStorage.setItem(anahtar, JSON.stringify(Object.fromEntries(alanlar().map(e => [e.name, e.value])))); } catch { }
+    });
+});
+document.querySelectorAll("[data-taslak-sil]").forEach(e => { try { sessionStorage.removeItem("taslak-" + e.dataset.taslakSil); } catch { } });
+
+// ---- İnternet yokken form gönderilirse tarayıcının hata sayfası yerine uyarı çıksın, yazılanlar kalsın ----
+document.addEventListener("submit", olay => {
+    if (navigator.onLine !== false || olay.target.method !== "post") return;
+    olay.preventDefault();
+    olay.stopImmediatePropagation();
+    alert("İnternet bağlantınız yok gibi görünüyor. Yazdıklarınız duruyor; bağlantı gelince tekrar deneyin.");
+}, true);
+
+// ---- E-posta yazım hatası önerisi ----
+document.querySelectorAll("[data-eposta-kontrol]").forEach(kutu => {
+    const bilinen = ["gmail.com", "hotmail.com", "outlook.com", "icloud.com", "yahoo.com", "yandex.com", "windowslive.com", "msn.com", "ogr.uludag.edu.tr"];
+    const uzaklik = (a, b) => {   // iki yazı arasındaki harf farkı (Levenshtein)
+        const d = [...Array(b.length + 1).keys()];
+        for (let i = 1; i <= a.length; i++) {
+            let onceki = d[0]; d[0] = i;
+            for (let j = 1; j <= b.length; j++) { const eski = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, onceki + (a[i - 1] === b[j - 1] ? 0 : 1)); onceki = eski; }
+        }
+        return d[b.length];
+    };
+    const oneri = document.createElement("button");
+    oneri.type = "button"; oneri.className = "eposta-onerisi"; oneri.hidden = true;
+    kutu.insertAdjacentElement("afterend", oneri);
+    kutu.addEventListener("blur", () => {
+        const [ad, alan] = kutu.value.trim().toLowerCase().split("@");
+        const aday = ad && alan && !bilinen.includes(alan) ? bilinen.find(b => uzaklik(alan, b) <= 2 && alan.length > 4) : null;
+        oneri.hidden = !aday;
+        if (aday) oneri.textContent = `${ad}@${aday} mi demek istediniz?`;
+    });
+    oneri.addEventListener("click", () => {
+        kutu.value = kutu.value.split("@")[0].trim() + "@" + oneri.textContent.split("@")[1].split(" ")[0];
+        kutu.dispatchEvent(new Event("input", { bubbles: true }));
+        oneri.hidden = true;
+    });
 });

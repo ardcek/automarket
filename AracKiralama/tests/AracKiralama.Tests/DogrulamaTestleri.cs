@@ -49,7 +49,7 @@ public class DogrulamaTestleri
     {
         var html = Bicim.Paragraflar("## Şartlar\nİlk paragraf\n\n- Madde <b>bir</b>\n- <script>alert(1)</script>").ToString();
 
-        Assert.Equal("<h2 class=\"h5 mt-4\">Şartlar</h2><p>İlk paragraf</p>"
+        Assert.Equal("<h2 class=\"h5 mt-4\" id=\"sartlar\">Şartlar</h2><p>İlk paragraf</p>"
                      + "<ul><li>Madde &lt;b&gt;bir&lt;/b&gt;</li><li>&lt;script&gt;alert(1)&lt;/script&gt;</li></ul>", html);
     }
 

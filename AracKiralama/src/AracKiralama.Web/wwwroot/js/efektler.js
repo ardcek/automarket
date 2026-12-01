@@ -46,6 +46,64 @@
         guncelle();
     }
 
+    // ---- 1b) Telefon menüsü (Views/Shared/_MobilMenu.cshtml): <dialog> odağı kilitler, Esc kapatır; kapanış hareketi bitince kapanır ----
+    const mm = document.getElementById("mobil-menu"), mmAc = document.querySelector("[data-mobil-menu-ac]");
+    if (mm && mmAc) {
+        const kapat = () => {
+            if (!mm.open || mm.classList.contains("kapaniyor")) return;
+            if (!hareket) { mm.close(); return; }
+            mm.classList.add("kapaniyor");
+            const bitir = () => { mm.classList.remove("kapaniyor"); if (mm.open) mm.close(); };
+            mm.addEventListener("animationend", o => { if (o.target === mm) bitir(); }, { once: true });
+            setTimeout(bitir, 420);   // animasyon olayı gelmezse de kapansın
+        };
+        mmAc.addEventListener("click", () => { mm.showModal(); mmAc.setAttribute("aria-expanded", "true"); });
+        mm.addEventListener("cancel", o => { o.preventDefault(); kapat(); });
+        mm.addEventListener("close", () => mmAc.setAttribute("aria-expanded", "false"));
+        mm.querySelectorAll("[data-mobil-menu-kapat]").forEach(b => b.addEventListener("click", kapat));
+        mm.querySelectorAll("a[href]").forEach(b => b.addEventListener("click", () => { if (new URL(b.href).pathname === location.pathname && new URL(b.href).hash) kapat(); }));
+        matchMedia("(min-width: 992px)").addEventListener("change", o => { if (o.matches && mm.open) mm.close(); });   // ekran döndürülünce
+        // Sağa kaydırarak kapat
+        let x0 = null, y0 = 0;
+        mm.addEventListener("touchstart", o => { x0 = o.touches[0].clientX; y0 = o.touches[0].clientY; }, { passive: true });
+        mm.addEventListener("touchend", o => { if (x0 !== null && o.changedTouches[0].clientX - x0 > 90 && Math.abs(o.changedTouches[0].clientY - y0) < 60) kapat(); x0 = null; }, { passive: true });
+    }
+
+    // ---- 1c) Giriş / kayıt fotoğrafları: data-slayt="6500" → her 6,5 saniyede sıradaki araç (hareket kapalıysa sabit) ----
+    document.querySelectorAll("[data-slayt]").forEach(slayt => {
+        const kareler = [...slayt.querySelectorAll(".kare")], noktalar = [...slayt.querySelectorAll(".slayt-noktalar i")];
+        if (kareler.length < 2 || !hareket || !slayt.offsetParent) return;
+        let sira = 0;
+        const yukle = k => {
+            const img = k.querySelector("img");
+            if (!img.dataset.src) return Promise.resolve();
+            if (img.dataset.srcset) img.srcset = img.dataset.srcset;
+            img.src = img.dataset.src;
+            delete img.dataset.src;
+            return img.decode().catch(() => { });
+        };
+        const ilerle = async () => {
+            if (document.hidden) return;
+            const yeni = (sira + 1) % kareler.length;
+            await yukle(kareler[yeni]);   // inmeden geçilmez: boş kare görünmez
+            kareler[sira].classList.remove("aktif"); noktalar[sira]?.classList.remove("aktif");
+            sira = yeni;
+            kareler[sira].classList.add("aktif"); noktalar[sira]?.classList.add("aktif");
+        };
+        setInterval(ilerle, Number(slayt.dataset.slayt) || 6500);
+        setTimeout(() => yukle(kareler[1]), 2500);
+    });
+
+    // ---- 1d) Uzun metinlerde "İçindekiler": telefonda kapalı başlar, okunan bölüm işaretlenir; yazdır düğmesi ----
+    document.querySelectorAll("[data-icindekiler]").forEach(kutu => {
+        const detay = kutu.querySelector("details");
+        if (matchMedia("(max-width: 991.98px)").matches) detay.open = false;
+        const linkler = new Map([...kutu.querySelectorAll("a")].map(b => [decodeURIComponent(b.hash.slice(1)), b]));
+        const gozcu = new IntersectionObserver(g => g.forEach(x => { if (x.isIntersecting) { linkler.forEach(b => b.classList.remove("aktif")); linkler.get(x.target.id)?.classList.add("aktif"); } }), { rootMargin: "-15% 0px -75% 0px" });
+        linkler.forEach((_, id) => { const b = document.getElementById(id); if (b) gozcu.observe(b); });
+    });
+    document.querySelectorAll("[data-yazdir]").forEach(b => b.addEventListener("click", () => print()));
+
     // ---- 2) Telefondaki alt çubuk (araç detayı): hedef kutu görünürken gizlenir ----
     document.querySelectorAll("[data-mobil-cubuk]").forEach(cubuk => {
         const hedef = document.querySelector(cubuk.dataset.mobilCubuk);

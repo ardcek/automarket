@@ -1,0 +1,16 @@
+@model HazirYanit
+@{ ViewData["Title"] = Model.Id == 0 ? "Yeni hazır yanıt" : "Hazır yanıtı düzenle"; }
+<div class="sayfa-baslik"><div><a asp-action="Index" class="small"><i class="bi bi-arrow-left me-1"></i>Hazır Yanıtlar</a><h1 class="mt-1">@ViewData["Title"]</h1></div></div>
+<form asp-action="Kaydet" method="post" class="card" style="max-width:720px">
+    <input type="hidden" asp-for="Id" />
+    <div class="card-body row g-3">
+        <div class="col-md-6"><label asp-for="Grup" class="form-label"></label><input asp-for="Grup" class="form-control" placeholder="1. Karşılama" /><span asp-validation-for="Grup"></span></div>
+        <div class="col-md-6"><label asp-for="Baslik" class="form-label"></label><input asp-for="Baslik" class="form-control" placeholder="Merhaba" /><span asp-validation-for="Baslik"></span></div>
+        <div class="col-12"><label asp-for="Metin" class="form-label"></label><textarea asp-for="Metin" class="form-control" rows="5"></textarea><span asp-validation-for="Metin"></span>
+            <div class="form-text">Kendiliğinden dolar: <code>{isim}</code> müşterinin adı · <code>{temsilci}</code> sizin adınız · <code>{marka}</code> · <code>{telefon}</code> · <code>{eposta}</code> · <code>{saatler}</code></div></div>
+        <div class="col-md-4"><label asp-for="Sira" class="form-label"></label><input asp-for="Sira" class="form-control" /></div>
+        <div class="col-md-8 d-flex align-items-end"><div class="form-check"><input asp-for="Aktif" class="form-check-input" /><label asp-for="Aktif" class="form-check-label"></label></div></div>
+    </div>
+    <div class="card-body border-top text-end"><a asp-action="Index" class="btn btn-sade">Vazgeç</a> <button class="btn btn-primary">Kaydet</button></div>
+</form>
+@section Scripts { <partial name="_FormDogrulama" /> }

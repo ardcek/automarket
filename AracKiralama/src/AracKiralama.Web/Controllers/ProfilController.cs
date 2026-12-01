@@ -109,6 +109,30 @@ public class ProfilController : TemelController
         return RedirectToAction(nameof(Index));
     }
 
+    // ---- KVKK m.11: kişinin kendisi hakkında tutulan verilerin kopyası (JSON dosyası) ----
+    [HttpGet]
+    public async Task<IActionResult> Verilerim()
+    {
+        var k = await _kullanicilar.GetUserAsync(User);
+        if (k == null) return Challenge();
+        var veri = new
+        {
+            olusturulma = DateTime.Now,
+            kimlik = new { k.Ad, k.Soyad, k.TcNo, k.DogumTarihi },
+            iletisim = new { eposta = k.Email, telefon = k.PhoneNumber },
+            surucuBelgesi = new { k.EhliyetNo, k.EhliyetTarihi },
+            uyelik = new { k.KayitTarihi, k.SonGiris },
+            digerBilgiler = await _vt.MusteriAlanDegerleri.Where(d => d.KullaniciId == k.Id).Select(d => new { soru = d.Alan!.Ad, cevap = d.Deger }).ToListAsync(),
+            beyanlar = (await _vt.OnayKayitlari.Where(o => o.KullaniciId == k.Id).AsNoTracking().ToListAsync()).Select(o => new { tur = o.Tur.Ad(), o.Verildi, o.MetinSurumu, o.Tarih, o.Ip }),
+            rezervasyonlar = (await _vt.Rezervasyonlar.Where(r => r.MusteriId == k.Id).Include(r => r.Arac).ThenInclude(a => a!.Marka).Include(r => r.Odemeler).AsNoTracking().ToListAsync())
+                .Select(r => new { r.Kod, arac = r.Arac!.TamAd, r.BaslangicTarihi, r.BitisTarihi, durum = r.Durum.Ad(), r.TeslimKm, r.IadeKm, r.ToplamTutar, odemeler = r.Odemeler.Select(o => new { o.Tarih, o.Tutar, tur = o.Tur.Ad(), yontem = o.Yontem.Ad() }) }),
+            canliDestek = (await _vt.SohbetMesajlari.Where(m => m.Gorusme!.KullaniciId == k.Id && m.Gonderen != SohbetGonderen.Not).OrderBy(m => m.Id).AsNoTracking().ToListAsync())
+                .Select(m => new { kim = m.Gonderen.ToString(), m.Metin, m.Tarih }),
+        };
+        var secenek = new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        return File(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(veri, secenek), "application/json", $"verilerim-{DateTime.Today:yyyy-MM-dd}.json");
+    }
+
     // ---- Şifremi değiştir: /Profil/Sifre ----
     [HttpGet]
     public IActionResult Sifre() => View(new SifreDegistirFormu());

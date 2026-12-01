@@ -24,6 +24,7 @@ public class GecikmeKontrolu : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken durdur)
     {
         using var saatlik = new PeriodicTimer(TimeSpan.FromHours(1));
+        var sonTemizlik = DateTime.MinValue;
         do
         {
             try
@@ -37,6 +38,14 @@ public class GecikmeKontrolu : BackgroundService
                     .Where(r => r.Durum == RezervasyonDurumu.Kirada && !r.Gecikti && r.BitisTarihi < simdi)
                     .ExecuteUpdateAsync(x => x.SetProperty(r => r.Gecikti, true), durdur);
                 if (sayi > 0) _log.LogInformation("{Sayi} kiralama gecikti olarak işaretlendi.", sayi);
+
+                // KVKK: 180 günden eski canlı destek yazışmaları günde bir kez silinir (aynı uyanışta, ek yük olmadan)
+                if (simdi - sonTemizlik > TimeSpan.FromHours(24))
+                {
+                    var silinen = await SohbetServisi.EskileriSilAsync(vt, durdur);
+                    sonTemizlik = simdi;
+                    if (silinen > 0) _log.LogInformation("{Sayi} eski destek görüşmesi silindi (saklama süresi doldu).", silinen);
+                }
             }
             catch (Exception hata) when (hata is not OperationCanceledException)
             {

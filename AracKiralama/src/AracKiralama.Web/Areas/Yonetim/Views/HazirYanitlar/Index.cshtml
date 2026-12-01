@@ -1,0 +1,29 @@
+@* HAZIR YANITLAR: Canlı Destek'te tek tıkla yazılan metinler *@
+@model List<HazirYanit>
+@{ ViewData["Title"] = "Hazır Yanıtlar"; }
+<div class="sayfa-baslik">
+    <div><a href="/Yonetim/Destek" class="small"><i class="bi bi-arrow-left me-1"></i>Canlı Destek</a><h1 class="mt-1">Hazır Yanıtlar</h1><div class="alt-yazi">Canlı destekte tek tıkla yazılır. <code>{isim}</code> müşterinin, <code>{temsilci}</code> sizin adınızla dolar.</div></div>
+    <a asp-action="Ekle" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Yeni hazır yanıt</a>
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead><tr><th>Grup</th><th>Kısa ad</th><th>Metin</th><th>Durum</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var h in Model)
+                {
+                    <tr>
+                        <td class="text-nowrap">@h.Grup</td>
+                        <td><b>@h.Baslik</b></td>
+                        <td class="small text-muted" style="max-width:460px">@h.Metin</td>
+                        <td>@if (h.Aktif) { <span class="durum durum-onaylandi">Kullanımda</span> } else { <span class="durum">Kapalı</span> }</td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Duzenle" asp-route-id="@h.Id" class="btn btn-sade btn-sm">Düzenle</a>
+                            <form asp-action="Sil" asp-route-id="@h.Id" method="post" class="d-inline"><button class="btn btn-sade btn-sm text-danger" data-onay="Bu hazır yanıt silinsin mi?" aria-label="Sil"><i class="bi bi-trash"></i></button></form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
