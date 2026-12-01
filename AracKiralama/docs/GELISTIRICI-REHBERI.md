@@ -481,6 +481,11 @@ Hoca "kodda nerede?" derse:
 ## Canlı destek, güvenlik ve KVKK (Aralık 2026)
 
 **Site asistanı ve canlı destek:** Sağ alttaki pencere (`Views/Shared/_Asistan.cshtml`, `wwwroot/js/asistan.js`, `css/asistan.css`) → `Controllers/SohbetController.cs` → `Servisler/Sohbet/`. `AsistanServisi` soruyu kelime köklerinden anlar (yapay zekâ yok); fiyat, yaş, depozito gibi bilgileri veritabanından okur; SSS sayfasına eklenen soruları da cevaplar. İki kez anlamazsa ya da "temsilci" denirse görüşme **Yönetim → Canlı Destek**'e düşer (Admin, Personel, Süper Admin). Yeni konu = `AsistanServisi.Konular`'a bir satır + `KonuCevabiAsync`'e bir `case`. Hazır metinler: **Yönetim → Canlı Destek → Düzenle** (`{isim}`, `{temsilci}`, `{marka}`...). Ad, marka, saatler: Ayarlar → Canlı Destek.
+
+**Yardım penceresi üç basamaklıdır:** (1) basılan **hazır sorular** (konu → soru → cevap → "İşinize yaradı mı?"), (2) yetmezse **sanal asistan**, (3) yetmezse **temsilci**. Sorular Yönetim → Canlı Destek → **Sorular**'dan (`DestekSorulari` tablosu, `Servisler/Sohbet/DestekSorulari.cs`); cevaplarda `{depozito-listesi}`, `{yas-listesi}` gibi yer tutucular güncel bilgiyle dolar, 👍 / 👎 sayıları hangi cevabın zayıf olduğunu gösterir. Asistan da yazılanı bu sorularda arar (tek harf hatası tolere edilir: `AsistanServisi.Yakin`).
+
+**Sonlandırma ve engelleme:** Admin, Personel ve Süper Admin görüşmeyi **Sonlandır**'abilir ya da kişiyi engelleyebilir (1 / 3 / 7 gün, 1 ay, sınırsız; `Servisler/Sohbet/YasakServisi.cs`, `SohbetYasaklari` tablosu). Kişi IP + hesap + tarayıcı anahtarıyla tanınır; hazır soruları okuyabilir, yazamaz. Özel ağ / Cloudflare / operatör paylaşımlı adresler IP olarak engellenmez (herkes engellenmesin), yönetim ekibi engellenemez. Liste ve kaldırma: Canlı Destek → Engelli.
+
 Yeni mesaj haberi `SohbetMerkezi`'nde BELLEKTE durur; bekleyen istekler veritabanına gitmez (Neon kotası). 180 günden eski görüşmeleri `GecikmeKontrolu` siler.
 
 **Şifre kuralı:** `Yardimcilar/SifreGucu.cs` (sunucu) ve `wwwroot/js/sifre-gucu.js` (tarayıcı) aynı hesabı yapar. Zorunlu karakter türü yok; en az 8 karakter, sık kullanılan / kişisel bilgi içeren / kolay tahmin edilen şifre reddedilir. Kelime listesi değişirse ikisi birlikte değişmeli (test denetler).

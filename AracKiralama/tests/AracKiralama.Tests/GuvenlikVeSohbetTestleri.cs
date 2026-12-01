@@ -8,6 +8,7 @@ using AracKiralama.Veri;
 using AracKiralama.Yardimcilar;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -135,7 +136,7 @@ public class GuvenlikVeSohbetTestleri
         t.Vt.Sayfalar.Add(new Sayfa { Baslik = "KVKK", Adres = "kvkk", Icerik = "Panelden yazdım." });
         await t.Vt.SaveChangesAsync();
         await Guncellemeler.UygulaAsync(t.Vt, NullLogger.Instance);
-        Assert.Equal(3, await t.Vt.SistemKayitlari.CountAsync());
+        Assert.Equal(5, await t.Vt.SistemKayitlari.CountAsync());
         var araclar = await t.Vt.Araclar.CountAsync();
         Assert.Equal("Panelden yazdım.", (await t.Vt.Sayfalar.SingleAsync(s => s.Adres == "kvkk")).Icerik);
         Assert.True(await t.Vt.HazirYanitlar.CountAsync() >= 15);
@@ -183,12 +184,126 @@ public class GuvenlikVeSohbetTestleri
         Assert.Contains(a.DestekMarkasi, SohbetServisi.Karsilama(null, a));
     }
 
-    private static (SohbetServisi Sohbet, SohbetMerkezi Merkez) Kur(TestVeriTabani t)
+    private static (SohbetServisi Sohbet, SohbetMerkezi Merkez) Kur(TestVeriTabani t) { var (s, m, _, _) = KurHepsi(t); return (s, m); }
+
+    private static (SohbetServisi Sohbet, SohbetMerkezi Merkez, YasakServisi Yasaklar, DestekSorulari Sorular) KurHepsi(TestVeriTabani t)
     {
         var kap = new ServiceCollection().AddSingleton(t.Vt).BuildServiceProvider();
         var icerik = new IcerikServisi(kap.GetRequiredService<IServiceScopeFactory>(), new HttpContextAccessor(), new TaslakServisi());
         var merkez = new SohbetMerkezi();
-        return (new SohbetServisi(t.Vt, merkez, new AsistanServisi(t.Vt, icerik, t.Ayarlar), t.Ayarlar), merkez);
+        var yasaklar = new YasakServisi(kap.GetRequiredService<IServiceScopeFactory>(), NullLogger<YasakServisi>.Instance);
+        var sorular = new DestekSorulari(t.Vt, icerik, new MemoryCache(new MemoryCacheOptions()));
+        return (new SohbetServisi(t.Vt, merkez, new AsistanServisi(t.Vt, icerik, t.Ayarlar, sorular), t.Ayarlar, yasaklar), merkez, yasaklar, sorular);
+    }
+
+    // ------------------------------------------------------------------ ENGELLEME
+    private const string Ip = "85.105.10.20";
+
+    private static async Task<SohbetGorusmesi> GorusmeAsync(TestVeriTabani t, SohbetServisi s, string? uye = null, string ip = Ip)
+    {
+        var g = await s.BaslatAsync(SohbetServisi.YeniAnahtar(), uye);
+        g.SonIp = ip;
+        await s.TemsilciIsteAsync(g);
+        return g;
+    }
+
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("3", 3)]
+    [InlineData("7", 7)]
+    [InlineData("30", 28)]          // 1 ay: en az 28 gün
+    [InlineData("sinirsiz", 3650)]
+    public async Task Engel_secilen_sure_boyunca_gecerli(string sure, int gun)
+    {
+        using var t = new TestVeriTabani();
+        var (s, _, y, _) = KurHepsi(t);
+        var g = await GorusmeAsync(t, s);
+        Assert.True((await s.EngelleAsync(g, t.Personel, sure, "Hakaret / küfür", null, ipDahil: true)).Tamam);
+        Assert.Equal(SohbetDurumu.Kapali, g.Durum);                                   // görüşme de sonlanır
+        Assert.NotNull(await y.BulAsync(Ip, null, null));                             // aynı IP, başka tarayıcı
+        Assert.NotNull(await y.BulAsync("1.2.3.4", null, g.AnahtarOzeti));            // aynı tarayıcı, başka IP
+        Assert.Null(await y.BulAsync("1.2.3.4", null, "baska"));                      // ilgisiz kişi
+        var kayit = await t.Vt.SohbetYasaklari.SingleAsync();
+        Assert.True(kayit.Gecerli(DateTime.Now.AddDays(gun).AddMinutes(-5)));
+        if (sure != "sinirsiz") Assert.False(kayit.Gecerli(DateTime.Now.AddDays(32)));
+    }
+
+    [Fact]
+    public async Task Engel_kaldirilinca_kisi_yeniden_yazabilir()
+    {
+        using var t = new TestVeriTabani();
+        var (s, _, y, _) = KurHepsi(t);
+        await s.EngelleAsync(await GorusmeAsync(t, s), t.Personel, "7", "Tehdit", null, true);
+        Assert.NotNull(await y.BulAsync(Ip, null, null));
+        Assert.True(await s.EngelKaldirAsync((await t.Vt.SohbetYasaklari.SingleAsync()).Id, t.Personel));
+        Assert.Null(await y.BulAsync(Ip, null, null));
+    }
+
+    [Fact]
+    public async Task IP_kapaliyken_ayni_agdaki_baskasi_etkilenmez_ama_uye_her_cihazda_engelli()
+    {
+        using var t = new TestVeriTabani();
+        var (s, _, y, _) = KurHepsi(t);
+        await s.EngelleAsync(await GorusmeAsync(t, s, t.Musteri.Id), t.Personel, "1", "Taciz", null, ipDahil: false);
+        Assert.Null(await y.BulAsync(Ip, t.DigerMusteri.Id, "baska"));
+        Assert.NotNull(await y.BulAsync("9.9.9.9", t.Musteri.Id, "baska"));
+    }
+
+    [Fact]
+    public async Task Yonetim_ekibi_ve_gecersiz_sure_engellenemez()
+    {
+        using var t = new TestVeriTabani();
+        var (s, _, _, _) = KurHepsi(t);
+        t.Vt.Roles.Add(new Microsoft.AspNetCore.Identity.IdentityRole(Roller.Personel) { Id = "rp" });
+        t.Vt.UserRoles.Add(new() { UserId = t.Personel.Id, RoleId = "rp" });
+        await t.Vt.SaveChangesAsync();
+        Assert.False((await s.EngelleAsync(await GorusmeAsync(t, s, t.Personel.Id), t.Personel, "1", "Tehdit", null, true)).Tamam);
+        Assert.False((await s.EngelleAsync(await GorusmeAsync(t, s), t.Personel, "9999", "Tehdit", null, true)).Tamam);
+        Assert.Equal(0, await t.Vt.SohbetYasaklari.CountAsync());
+    }
+
+    [Theory]
+    [InlineData("85.105.10.20", true)]
+    [InlineData("2a02:4e0:1234:5678::/64", true)]
+    [InlineData("10.0.4.7", false)]            // Render'ın iç adresi: engellenirse HERKES engellenir
+    [InlineData("127.0.0.1", false)]
+    [InlineData("::1", false)]
+    [InlineData("172.68.10.10", false)]        // Cloudflare
+    [InlineData("2606:4700:1:2::/64", false)]  // Cloudflare
+    [InlineData("100.70.1.1", false)]          // operatör paylaşımlı (CGNAT)
+    [InlineData("bilinmiyor", false)]
+    [InlineData(null, false)]
+    public void Paylasimli_ya_da_belirsiz_adres_IP_olarak_engellenmez(string? ip, bool beklenen) => Assert.Equal(beklenen, YasakServisi.IpEngellenebilir(ip));
+
+    // ------------------------------------------------------------------ HAZIR SORULAR
+    [Fact]
+    public async Task Hazir_sorularda_yer_tutucu_kalmaz_ve_asistan_yazim_hatasiyla_da_bulur()
+    {
+        using var t = new TestVeriTabani();
+        var (s, _, _, sorular) = KurHepsi(t);
+        await Guncellemeler.UygulaAsync(t.Vt, NullLogger.Instance);
+        var liste = await sorular.ListeAsync();
+        Assert.True(liste.Count >= 25);
+        Assert.All(liste, x => Assert.DoesNotContain("{", x.Cevap));
+        Assert.All(liste.Where(x => x.DugmeAdres != null), x => Assert.StartsWith("/", x.DugmeAdres));
+
+        var g = await s.BaslatAsync(SohbetServisi.YeniAnahtar(), null);
+        foreach (var (yazi, beklenen) in new[] { ("bebek koltugu", "Ek hizmetler"), ("talebim onaylanmadı hala", "onay"), ("aküm bitti yolda kaldım", "") })
+        {
+            await s.MusteriMesajiAsync(g, yazi, "/");
+            if (beklenen.Length > 0) Assert.Equal(0, g.AnlasilmayanSayisi);
+        }
+        Assert.True(AsistanServisi.Yakin("depzito", "depozito"));
+        Assert.True(AsistanServisi.Yakin("iptali", "iptal"));
+        Assert.False(AsistanServisi.Yakin("araba", "ara"));
+        Assert.Equal("Depozito ne kadar, ne zaman iade edilir?", (await sorular.AraAsync(["depzito"]))[0].Soru.Soru);
+    }
+
+    [Fact]
+    public void Engel_bilgisi_KVKK_metinlerinde_yaziyor_ve_eski_cumleler_dogru_eslesiyor()
+    {
+        var metin = string.Join("\n", KvkkMetinleri.Sayfalar().Select(x => x.Icerik));
+        Assert.All(KvkkMetinleri.EngelDegisiklikleri, e => Assert.Contains(e.Yeni, metin));
     }
 
     [Fact]

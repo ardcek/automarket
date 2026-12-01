@@ -53,6 +53,8 @@ public class VeriTabani : IdentityDbContext<Kullanici>   // Identity: kullanÄ±cÄ
     public DbSet<SohbetGorusmesi> SohbetGorusmeleri => Set<SohbetGorusmesi>();
     public DbSet<SohbetMesaji> SohbetMesajlari => Set<SohbetMesaji>();
     public DbSet<HazirYanit> HazirYanitlar => Set<HazirYanit>();
+    public DbSet<DestekSorusu> DestekSorulari => Set<DestekSorusu>();
+    public DbSet<SohbetYasagi> SohbetYasaklari => Set<SohbetYasagi>();
     public DbSet<OnayKaydi> OnayKayitlari => Set<OnayKaydi>();
     public DbSet<SistemKaydi> SistemKayitlari => Set<SistemKaydi>();
 
@@ -117,6 +119,7 @@ public class VeriTabani : IdentityDbContext<Kullanici>   // Identity: kullanÄ±cÄ
         model.Entity<SohbetGorusmesi>().HasIndex(s => s.AnahtarOzeti).IsUnique();
         model.Entity<SohbetGorusmesi>().HasIndex(s => new { s.Durum, s.SonMesajTarihi });
         model.Entity<SohbetGorusmesi>().Ignore(s => s.GorunenAd);
+        model.Entity<SohbetYasagi>().Ignore(y => y.SureYazisi);
         model.Entity<SohbetGorusmesi>().HasOne(s => s.Kullanici).WithMany().HasForeignKey(s => s.KullaniciId).OnDelete(DeleteBehavior.SetNull);
         model.Entity<SohbetGorusmesi>().HasOne(s => s.Ustlenen).WithMany().HasForeignKey(s => s.UstlenenId).OnDelete(DeleteBehavior.SetNull);
         model.Entity<SohbetMesaji>().HasOne(m => m.Gorusme).WithMany(g => g.Mesajlar).HasForeignKey(m => m.GorusmeId).OnDelete(DeleteBehavior.Cascade);

@@ -24,6 +24,18 @@ public static class KvkkMetinleri
     /// <summary>Alt bilgideki "yasal" satırında görünen sayfalar (yayındaysa).</summary>
     public static readonly string[] YasalAdresler = ["kvkk", "destek-aydinlatma", "cerez-politikasi", "kvkk-politikasi", "acik-riza", "kvkk-basvuru"];
 
+    /// <summary>
+    /// 2 Aralık 2026: sohbet engelleme özelliği eklenince değişen cümleler (eski → yeni). Canlıdaki sayfada cümle aynen
+    /// duruyorsa yenisiyle değiştirilir (Guncellemeler); panelden değiştirilmişse dokunulmaz.
+    /// </summary>
+    public static readonly (string Eski, string Yeni)[] EngelDegisiklikleri =
+    [
+        ("| IP adresi (geçici) | Spam ve kötüye kullanımı engellemek | (ç) veri güvenliği yükümlülüğü, (f) meşru menfaat |", "| IP adresi | Spam ve kötüye kullanımı engellemek; hakaret, tehdit ya da taciz hâlinde sohbete erişimi süreli veya süresiz kısıtlamak | (ç) veri güvenliği yükümlülüğü, (f) meşru menfaat, (e) hakkın korunması |"),
+        ("- Yazışmaları yalnızca yetkili çalışanlarımız görür; reklam ya da yapay zekâ eğitimi için kullanılmaz.", "- Yazışmaları yalnızca yetkili çalışanlarımız görür; reklam ya da yapay zekâ eğitimi için kullanılmaz.\n- Hakaret, tehdit, taciz ya da spam hâlinde çalışanımız görüşmeyi sonlandırıp sohbete erişiminizi kısıtlayabilir. Karar otomatik değil, bir çalışan tarafından verilir; {eposta} adresinden itiraz edebilirsiniz."),
+        ("Yazışmalar son mesajdan **180 gün** sonra kendiliğinden silinir;", "Yazışmalar (IP adresiyle birlikte) son mesajdan **180 gün** sonra, süreli kısıtlama kayıtları ise sürenin bitiminden 180 gün sonra kendiliğinden silinir;"),
+        ("| Canlı destek yazışmaları | 180 gün | Amaçla sınırlı saklama |", "| Canlı destek yazışmaları | 180 gün | Amaçla sınırlı saklama |\n| Sohbet kısıtlama kayıtları | Kısıtlama süresi + 180 gün (süresiz kısıtlamada kaldırılana kadar) | Meşru menfaat, hakkın korunması |"),
+    ];
+
     /// <summary>Eski (ilk kurulumdaki) kısa KVKK metni mi? Sadece o otomatik olarak yenisiyle değiştirilir.</summary>
     public static bool EskiMetinMi(string icerik) => icerik.Contains("Bu metin proje ödevi kapsamında örnek olarak hazırlanmıştır.");
 
@@ -115,7 +127,7 @@ public static class KvkkMetinleri
         | Üyeyseniz hesabınızla eşleşme | Rezervasyonunuzla ilgili doğru bilgi vermek | (c) sözleşmenin ifası |
         | Yazdığınız sayfanın adresi (örneğin araç sayfası) | Hangi araçtan söz ettiğinizi anlamak | (f) meşru menfaat |
         | Verdiğiniz puan ve not (isteğe bağlı) | Destek kalitesini artırmak | (f) meşru menfaat |
-        | IP adresi (geçici) | Spam ve kötüye kullanımı engellemek | (ç) veri güvenliği yükümlülüğü, (f) meşru menfaat |
+        | IP adresi | Spam ve kötüye kullanımı engellemek; hakaret, tehdit ya da taciz hâlinde sohbete erişimi süreli veya süresiz kısıtlamak | (ç) veri güvenliği yükümlülüğü, (f) meşru menfaat, (e) hakkın korunması |
         | Şikâyet ve hasar bildirimleri | Hakların korunması | (e) hakkın tesisi, kullanılması, korunması |
 
         ## 3. Nasıl toplanıyor?
@@ -125,9 +137,10 @@ public static class KvkkMetinleri
         - Sohbete **T.C. kimlik numarası, kart numarası, şifre ya da sağlık bilgisi yazmayın**. Yanlışlıkla yazılan kart ve kimlik numaraları sistem tarafından maskelenerek saklanır.
         - Çalışanlarımız sizden şifrenizi ya da kart bilginizi **asla istemez**.
         - Yazışmaları yalnızca yetkili çalışanlarımız görür; reklam ya da yapay zekâ eğitimi için kullanılmaz.
+        - Hakaret, tehdit, taciz ya da spam hâlinde çalışanımız görüşmeyi sonlandırıp sohbete erişiminizi kısıtlayabilir. Karar otomatik değil, bir çalışan tarafından verilir; {eposta} adresinden itiraz edebilirsiniz.
 
         ## 5. Aktarım ve saklama
-        Yazışmalar sitemizin barındırıldığı sunucu ve veritabanı sağlayıcılarının (Almanya, Frankfurt) sistemlerinde tutulur; yetkili makamların hukuka uygun talebi dışında kimseyle paylaşılmaz. Yurt dışı barındırmaya ilişkin açıklama: [KVKK Aydınlatma Metni, 5. bölüm](/Sayfa/kvkk). Yazışmalar son mesajdan **180 gün** sonra kendiliğinden silinir; bir kiralama uyuşmazlığına ilişkin olanlar o uyuşmazlık için gereken süre saklanabilir.
+        Yazışmalar sitemizin barındırıldığı sunucu ve veritabanı sağlayıcılarının (Almanya, Frankfurt) sistemlerinde tutulur; yetkili makamların hukuka uygun talebi dışında kimseyle paylaşılmaz. Yurt dışı barındırmaya ilişkin açıklama: [KVKK Aydınlatma Metni, 5. bölüm](/Sayfa/kvkk). Yazışmalar (IP adresiyle birlikte) son mesajdan **180 gün** sonra, süreli kısıtlama kayıtları ise sürenin bitiminden 180 gün sonra kendiliğinden silinir; bir kiralama uyuşmazlığına ilişkin olanlar o uyuşmazlık için gereken süre saklanabilir.
 
         ## 6. Haklarınız
         Kanun'un 11. maddesindeki haklarınız için [KVKK Başvuru Formu](/Sayfa/kvkk-basvuru) sayfasını kullanabilirsiniz; en geç 30 gün içinde yazılı ya da elektronik olarak yanıtlarız.
@@ -192,6 +205,7 @@ public static class KvkkMetinleri
         | Fatura, ödeme, muhasebe | 10 yıl (en az 5 yıl) | TTK m.82, VUK m.253 |
         | Üyelik ve profil | Üyelik süresince | Sözleşme ilişkisi |
         | Canlı destek yazışmaları | 180 gün | Amaçla sınırlı saklama |
+        | Sohbet kısıtlama kayıtları | Kısıtlama süresi + 180 gün (süresiz kısıtlamada kaldırılana kadar) | Meşru menfaat, hakkın korunması |
         | Aydınlatma ve sözleşme beyanları | Üyelik + ispat için gereken süre | İspat yükü |
         | KVKK başvuruları ve cevapları | 3 yıl | İspat yükü |
 

@@ -233,6 +233,8 @@ Adres kalıbı: `/{Controller}/{Aksiyon}/{id}`. Yönetim panelinde başına `/Yo
 | `/Yonetim/Ozellikler/Ekle?sablon=klima` | `Areas/Yonetim/Controllers/OzelliklerController.cs` | `Ekle` | şablonlar: `Yardimcilar/OzellikSablonlari.cs`; araçların değerleri kaydedince `Yardimcilar/AracKatalogu.cs`'ten dolar (`KatalogdanDoldur`) |
 | `/Yonetim/Panel/Ikonlar` | `Areas/Yonetim/Controllers/PanelControllerlari.cs` | `PanelController.Ikonlar` | (JSON, ikon seçici: `wwwroot/js/genel.js`) |
 | `/Yonetim/Destek` | `Areas/Yonetim/Controllers/DestekControllerlari.cs` | `Index`, `Gorusme`, `Mesaj` | canlı destek gelen kutusu: `wwwroot/js/destek.js`; kurallar `Servisler/Sohbet/SohbetServisi.cs` |
+| `/Yonetim/Destek` → Engelle | `Areas/Yonetim/Controllers/DestekControllerlari.cs` | `Engelle`, `EngelKaldir`, `Yasaklar` | kurallar `Servisler/Sohbet/YasakServisi.cs` |
+| `/Yonetim/DestekSorulari` | `Areas/Yonetim/Controllers/DestekControllerlari.cs` | `DestekSorulariController` | yardım penceresinde basılan sorular |
 | `/Yonetim/HazirYanitlar` | `Areas/Yonetim/Controllers/DestekControllerlari.cs` | `HazirYanitlarController` | temsilcinin tek tıkla yazdığı metinler |
 | `/Sohbet/Mesaj` (POST) | `Controllers/SohbetController.cs` | `Mesaj` | asistan: `Servisler/Sohbet/AsistanServisi.cs` |
 | `/Profil/Verilerim` | `Controllers/ProfilController.cs` | `Verilerim` | KVKK: kişinin verilerinin kopyası (JSON) |
