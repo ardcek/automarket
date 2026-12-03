@@ -14,7 +14,7 @@
         <div class="input-group" style="max-width:340px"><span class="input-group-text"><i class="bi bi-search"></i></span><input type="search" name="arama" value="@ViewBag.Arama" class="form-control" placeholder="Ad, e-posta veya telefon" /></div>
         <select name="rol" class="form-select" style="width:auto" aria-label="Rol">
             <option value="">Herkes</option>
-            @foreach (var r in (User.IsInRole(Roller.Admin) ? new[] { Roller.Musteri, Roller.Personel, Roller.Admin, Roller.SuperAdmin } : new[] { Roller.Musteri, Roller.Personel, Roller.Admin }))
+            @foreach (var r in (User.IsInRole(Roller.SuperAdmin) ? new[] { Roller.Musteri, Roller.Personel, Roller.Admin, Roller.SuperAdmin } : new[] { Roller.Musteri, Roller.Personel, Roller.Admin }))
             {
                 <option value="@r" selected="@(r == seciliRol)">@(r == Roller.Musteri ? "Müşteriler" : Roller.Ad(r))</option>
             }
@@ -28,7 +28,7 @@
             @foreach (var s in Model)
             {
                 var k = s.Kullanici;
-                <tr>
+                <tr class="@(s.Rol == Roller.SuperAdmin ? "super-satir" : null)">
                     <td>
                         <a href="/Yonetim/Musteriler/Detay/@k.Id" class="fw-semibold text-reset">@k.TamAd</a>
                         @if (k.KaraListede) { <span class="durum durum-reddedildi">Kara liste</span> }

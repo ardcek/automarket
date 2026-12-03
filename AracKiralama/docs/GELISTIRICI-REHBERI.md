@@ -497,3 +497,8 @@ Yeni mesaj haberi `SohbetMerkezi`'nde BELLEKTE durur; bekleyen istekler veritaba
 **Bir kez yapılan işler:** `Veri/Guncellemeler.cs` (yeni araçlar, hazır yanıtlar, KVKK sayfaları). Yapılan iş `SistemKayitlari`'na yazılır; panelden silinen şey geri gelmez.
 
 **Telefon menüsü ve küçük ekran:** `Views/Shared/_MobilMenu.cshtml` + `wwwroot/css/mobil.css` + `efektler.js` (1b). Giriş sayfasındaki dönen fotoğraflar: `Servisler/VitrinAraclari.cs`, `Views/Shared/_GirisAraclari.cshtml`.
+
+**Süper Admin görünmezliği ve panik modu (Aralık 2026):** Admin ve Personel için Süper Admin yoktur: Personel ve Roller ile Müşteriler listesinde çıkmaz, detayı 404 verir, rol filtresinde seçeneği yoktur, yetki işlemlerinde "Kullanıcı bulunamadı" denir (`KullaniciControllerlari.cs` → `SuperAdminGizli`, `GizliMiAsync`). Kampanya ile ilgili yazılar da sadece Süper Admin'de görünür.
+**Panik modu:** Süper Admin panelde **Shift tuşuna iki kez** basınca (telefonda sol alttaki yuvarlak harfe üç kez dokununca) panel o an sıradan bir Admin paneline döner; ad "Admin", rol "Yönetici" olur. Aynısını tekrar yapınca kaldığı sayfaya döner. `wwwroot/js/panik.js` "panik=1" çerezini koyar; `Yardimcilar/Altyapi.cs → SuperAdminAyniZamandaAdmin` bu çerezi görünce Süper Admin rolünü o istekte düşürür (çerez yetki vermez, sadece alır). Anında gizlenecek her şeye `data-super` ya da `super-satir` sınıfı eklenir; Süper Admin'e özel yeni bir menü açılırsa `_YonetimLayout.cshtml → SuperMenuleri` listesine eklenir (test denetler).
+
+**Açılış ekranı:** Siteye ilk girişte (sekme başına bir kez) logolu yükleniyor ekranı çıkar; üstteki fotoğraflar ve yazı tipleri inince sayfa bir anda açılır (en fazla 7 sn). `_Layout.cshtml → .yukleme-ekrani`, `tema.js`, `vitrin.css → AÇILIŞ EKRANI`.

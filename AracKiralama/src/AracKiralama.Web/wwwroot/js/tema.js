@@ -39,6 +39,36 @@
         sessizce(olay.viewTransition);
         if (olay.viewTransition) kok.classList.add("gecisle-geldi");
     });
+    // AÇILIŞ EKRANI (_Layout.cshtml → .yukleme-ekrani): siteye ilk girişte, ekranın üstündeki fotoğraflar ve yazı tipleri
+    // inene kadar gösterilir; sonra her şey bir anda görünür. Sekme başına bir kez (sonraki sayfalar zaten önbellekte, hızlı).
+    // En fazla 7 saniye bekler: yavaş bağlantıda kimse kilitli kalmaz.
+    let ilkGiris = false;
+    try { ilkGiris = kok.hasAttribute("data-vitrin") && !sessionStorage.getItem("acildi"); } catch { /* depolama kapalı: ekran gösterilmez */ }
+    if (ilkGiris) {
+        kok.classList.add("ilk-yukleme");
+        let bitti = false;
+        const bitir = () => {
+            if (bitti) return;
+            bitti = true;
+            try { sessionStorage.setItem("acildi", "1"); } catch { }
+            kok.style.setProperty("--yuk", 1);
+            kok.classList.add("yuklendi");
+            setTimeout(() => { kok.classList.remove("ilk-yukleme", "yuklendi"); document.querySelector(".yukleme-ekrani")?.remove(); }, 650);
+        };
+        // İlerleme çubuğu: ekranın üstünde görünen fotoğraflardan kaçı indi
+        document.addEventListener("DOMContentLoaded", () => {
+            const resimler = [...document.images].filter(r => r.loading !== "lazy");
+            let inen = 0;
+            const toplam = resimler.length + 2;   // + sayfa + yazı tipleri
+            const ilerle = () => kok.style.setProperty("--yuk", Math.min(.95, ++inen / toplam));
+            ilerle();
+            resimler.forEach(r => r.complete ? ilerle() : ["load", "error"].forEach(o => r.addEventListener(o, ilerle, { once: true })));
+            document.fonts?.ready.then(ilerle);
+        });
+        addEventListener("load", () => (document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(bitir)));
+        setTimeout(bitir, 7000);
+    }
+
     // Güvenlik ağı: efektler.js yüklenemezse gizli bekleyen bölümler sonsuza dek gizli kalmasın
     addEventListener("load", () => {
         if (document.body.classList.contains("vitrin") && !window.efektlerHazir) kok.classList.remove("animasyon", "js");

@@ -11,7 +11,7 @@
     var verebilecegim = Roller.Verebilecegi(User);
 }
 <div class="sayfa-baslik">
-    <div><h1>Personel ve Roller</h1><div class="alt-yazi">Süper Admin: her şey + site düzenleme. Admin: operasyon, kayıtlar ve bu sayfa. Personel: bu sayfa hariç Admin'in gördükleri.</div></div>
+    <div><h1>Personel ve Roller</h1><div class="alt-yazi">@if (superMi) { <span data-super>Süper Admin: her şey + site düzenleme. </span> }Admin: operasyon, kayıtlar ve bu sayfa. Personel: bu sayfa hariç Admin'in gördükleri.</div></div>
     <a href="/Yonetim/Personel/Ekle" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Yeni kullanıcı</a>
 </div>
 
@@ -48,13 +48,13 @@
     <h2 class="h6 mb-1"><i class="bi bi-person-check me-1"></i>Üye olmuş birine yetki ver</h2>
     <p class="small text-muted mb-3">
         Kişi önce sitede kendi e-postası ve şifresiyle üye olur; siz burada e-postasını yazarsınız. Yetki, kişi bir kez çıkış yapıp tekrar girince görünür.
-        @(superMi ? "Süper Admin olarak üç yetkiyi de verebilirsiniz." : "Admin olarak Admin ya da Personel yetkisi verebilirsiniz.")
+        Admin ya da Personel yetkisi verebilirsiniz.
     </p>
     <form asp-action="YetkiVer" method="post" class="row g-2 align-items-end">
         <div class="col-md-6"><label for="eposta" class="form-label">E-posta</label><input id="eposta" name="eposta" type="email" class="form-control" required autocomplete="off" placeholder="ornek@eposta.com" /></div>
         <div class="col-md-3"><label for="rol" class="form-label">Yetki</label>
             <select id="rol" name="rol" class="form-select">
-                @foreach (var rol in verebilecegim) { <option value="@rol" selected="@(rol == Roller.Admin)">@Roller.Ad(rol)</option> }
+                @foreach (var rol in verebilecegim) { <option value="@rol" selected="@(rol == Roller.Admin)" class="@(rol == Roller.SuperAdmin ? "super-satir" : null)">@Roller.Ad(rol)</option> }
             </select>
         </div>
         <div class="col-md-3"><button class="btn btn-primary w-100" data-onay="Bu kişiye yetki verilsin mi?">Yetki ver</button></div>
@@ -66,7 +66,7 @@
     <tbody>
         @foreach (var (k, rol) in Model)
         {
-            <tr>
+            <tr class="@(rol == Roller.SuperAdmin ? "super-satir" : null)">
                 <td class="fw-semibold"><a href="/Yonetim/Musteriler/Detay/@k.Id" class="text-reset">@k.TamAd</a></td><td>@k.Email</td>
                 <td><span class="durum @(rol == Roller.SuperAdmin ? "durum-tamamlandi" : rol == Roller.Admin ? "durum-onaylandi" : "durum-kirada")">@Roller.Ad(rol)</span></td>
                 <td class="text-end">
@@ -74,16 +74,12 @@
                     {
                         <span class="small text-muted">Siz</span>
                     }
-                    else if (rol == Roller.SuperAdmin && !superMi)
-                    {
-                        <span class="small text-muted"><i class="bi bi-lock me-1"></i>Sadece Süper Admin değiştirebilir</span>
-                    }
                     else
                     {
                         <div class="d-inline-flex flex-wrap justify-content-end gap-1">
                             <form asp-action="RolDegistir" asp-route-id="@k.Id" method="post" class="d-inline-flex gap-1">
                                 <select name="rol" class="form-select form-select-sm" aria-label="@k.TamAd için yeni yetki" style="width:auto">
-                                    @foreach (var secenek in verebilecegim) { <option value="@secenek" selected="@(secenek == rol)">@Roller.Ad(secenek)</option> }
+                                    @foreach (var secenek in verebilecegim) { <option value="@secenek" selected="@(secenek == rol)" class="@(secenek == Roller.SuperAdmin ? "super-satir" : null)">@Roller.Ad(secenek)</option> }
                                 </select>
                                 <button class="btn btn-sm btn-sade" data-onay="Yetki değiştirilsin mi?">Değiştir</button>
                             </form>

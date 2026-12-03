@@ -1,5 +1,5 @@
 @* MÜŞTERİ BİLGİLERİ (MusteriAlanlariController.Index, model: List<MusteriAlani>)
-   Müşterilere sorulan ek bilgiler (Meslek vb.). Kayıt formunda ve profilde sorulur, kampanyalarda koşul olur. *@
+   Müşterilere sorulan ek bilgiler (Meslek vb.). Kayıt formunda ve profilde sorulur, kampanyalarda koşul olur (kampanya kısmını sadece Süper Admin görür). *@
 @model List<MusteriAlani>
 @{
     ViewData["Title"] = "Müşteri Bilgileri";
@@ -16,8 +16,13 @@
 
 <div class="alert alert-primary d-flex gap-3 align-items-start small">
     <i class="bi bi-lightbulb fs-4"></i>
-    <div>Eklediğin bilgi <b>kayıt formunda</b> ve <b>profilde</b> sorulur. <a href="/Yonetim/Kampanyalar">Kampanyalar</a>'da koşul olarak seçilebilir:
-        örneğin "Meslek: Öğretmen olanlara %15". Giriş yapmayan ziyaretçi, araç listesinde mesleğini seçerek indirimli fiyatı görür.</div>
+    <div>Eklediğin bilgi <b>kayıt formunda</b> ve <b>profilde</b> sorulur.
+        @if (User.IsInRole(Roller.SuperAdmin))
+        {
+            @* Kampanyalar yalnızca Süper Admin'de: Admin ve Personel bu cümleyi görmez *@
+            <span data-super><a href="/Yonetim/Kampanyalar">Kampanyalar</a>'da koşul olarak seçilebilir: örneğin "Meslek: Öğretmen olanlara %15". Giriş yapmayan ziyaretçi, araç listesinde mesleğini seçerek indirimli fiyatı görür.</span>
+        }
+    </div>
 </div>
 
 <div class="card">
@@ -29,7 +34,7 @@
     {
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>Bilgi</th><th>Türü</th><th>Nerede</th><th>Cevaplayan</th><th>Kampanya</th><th class="text-end"></th></tr></thead>
+                <thead><tr><th>Bilgi</th><th>Türü</th><th>Nerede</th><th>Cevaplayan</th>@if (User.IsInRole(Roller.SuperAdmin)) { <th data-super>Kampanya</th> }<th class="text-end"></th></tr></thead>
                 <tbody>
                     @foreach (var a in Model)
                     {
@@ -44,7 +49,7 @@
                                 @if (a.Zorunlu) { <span class="etiket">Zorunlu</span> }
                             </td>
                             <td class="small">@cevapSayilari.GetValueOrDefault(a.Id)</td>
-                            <td class="small">@kampanyaSayilari.GetValueOrDefault(a.Id)</td>
+                            @if (User.IsInRole(Roller.SuperAdmin)) { <td class="small" data-super>@kampanyaSayilari.GetValueOrDefault(a.Id)</td> }
                             <td class="text-end text-nowrap">
                                 <a asp-action="Duzenle" asp-route-id="@a.Id" class="btn btn-sm btn-sade">Düzenle</a>
                                 <form asp-action="Sil" asp-route-id="@a.Id" method="post" class="d-inline"><button class="btn btn-sm btn-sade text-danger" data-onay="&quot;@a.Ad&quot; ve müşterilerin cevapları silinsin mi?">Sil</button></form>

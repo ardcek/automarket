@@ -27,6 +27,16 @@
     @if (a.AsistanGoster) { <link rel="stylesheet" href="~/css/asistan.css" asp-append-version="true" /> }
 </head>
 <body class="vitrin" data-imlec="@(a.OzelImlec ? "acik" : "kapali")">
+    @* AÇILIŞ EKRANI: siteye ilk girişte (sekme başına bir kez) üstteki fotoğraflar ve yazı tipleri inene kadar görünür, sonra
+       sayfa bütünüyle bir anda açılır. Ne zaman görüneceğine tema.js karar verir; JavaScript yoksa hiç görünmez. Görünüm: vitrin.css *@
+    <div class="yukleme-ekrani" aria-hidden="true">
+        <div class="yukleme-ic">
+            <span class="yukleme-isaret"><i class="bi @a.LogoIkonu"></i></span>
+            <b>@a.FirmaAdi</b>
+            <span class="yukleme-cubuk"><i></i></span>
+            <small>@a.Slogan</small>
+        </div>
+    </div>
     <header class="ust-menu @(saydamMenu ? "saydam-baslar" : "")">
         <div class="kaydirma-cubugu" aria-hidden="true"></div>
         <div class="kaydirma-arabasi" aria-hidden="true"><div class="kaydirma-arabasi-ray"><span class="araba-ikon"></span></div></div>

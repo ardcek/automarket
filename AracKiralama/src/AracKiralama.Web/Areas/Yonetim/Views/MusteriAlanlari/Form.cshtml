@@ -16,7 +16,7 @@
                 <div class="col-md-6">
                     <label asp-for="Tur" class="form-label"></label>
                     <select asp-for="Tur" class="form-select" asp-items="Html.GetEnumSelectList<OzellikTuru>()"></select>
-                    <div class="form-text">Kampanyada koşul olabilmesi için "Seçim listesi" ya da "Var / Yok" seç.</div>
+                    @if (User.IsInRole(Roller.SuperAdmin)) { <div class="form-text" data-super>Kampanyada koşul olabilmesi için "Seçim listesi" ya da "Var / Yok" seç.</div> }
                 </div>
                 <div class="col-12">
                     <label asp-for="SeceneklerMetni" class="form-label"></label>
