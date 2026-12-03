@@ -41,6 +41,20 @@ public static class Guvenlik
         return new System.Net.IPAddress(b) + "/64";
     }
 
+    /// <summary>
+    /// İstek başka bir siteden mi gönderildi? (form anahtarı kullanılamayan yerlerde CSRF kontrolü)
+    /// Tarayıcılar "Sec-Fetch-Site" ve "Origin" başlıklarını kendisi yazar, sayfadaki kod değiştiremez.
+    /// </summary>
+    public static bool AyniSitedenMi(HttpRequest istek)
+    {
+        var site = istek.Headers["Sec-Fetch-Site"].ToString();
+        if (site.Length > 0) return site is "same-origin" or "none";
+        var koken = istek.Headers.Origin.ToString();
+        if (koken.Length > 0 && koken != "null") return Uri.TryCreate(koken, UriKind.Absolute, out var u) && u.Authority == istek.Host.Value;
+        if (Uri.TryCreate(istek.Headers.Referer.ToString(), UriKind.Absolute, out var r)) return r.Authority == istek.Host.Value;
+        return false;
+    }
+
     public static void GuvenlikEkle(this WebApplicationBuilder yapici)
     {
         var s = yapici.Services;
@@ -88,8 +102,14 @@ public static class Guvenlik
             r.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(istek =>
             {
                 var yol = istek.Request.Path.Value ?? "";
-                if (yol == "/health" || yol.StartsWith("/img/") || yol.StartsWith("/lib/") || yol.StartsWith("/css/") || yol.StartsWith("/js/") || yol.StartsWith("/gorsel/"))
+                if (yol == "/health" || yol == "/sw.js" || yol.StartsWith("/img/") || yol.StartsWith("/lib/") || yol.StartsWith("/css/") || yol.StartsWith("/js/") || yol.StartsWith("/gorsel/"))
                     return RateLimitPartition.GetNoLimiter("dosya");
+                // Siteyi cihaza indirme (wwwroot/sw.js, "X-Onbellek" başlığı): ziyaretçi başına ~60 sayfa bir anda iner.
+                // Ayrı bir hesapta sayılır ki aynı okul / iş yeri ağından giren onlarca kişinin gerçek gezinmesini tüketmesin.
+                // Sınır dolarsa sadece indirme yarım kalır (eksik sayfalar gezildikçe iner), site çalışmaya devam eder.
+                if (HttpMethods.IsGet(istek.Request.Method) && istek.Request.Headers.ContainsKey("X-Onbellek"))
+                    return RateLimitPartition.GetSlidingWindowLimiter("o:" + IstemciIp(istek), _ => new SlidingWindowRateLimiterOptions
+                    { PermitLimit = 1500, Window = TimeSpan.FromMinutes(1), SegmentsPerWindow = 6 });
                 return RateLimitPartition.GetSlidingWindowLimiter(IstemciIp(istek), _ => new SlidingWindowRateLimiterOptions
                 { PermitLimit = 900, Window = TimeSpan.FromMinutes(1), SegmentsPerWindow = 6 });
             });

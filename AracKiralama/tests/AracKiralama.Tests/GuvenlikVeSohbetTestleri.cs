@@ -360,4 +360,61 @@ public class GuvenlikVeSohbetTestleri
         Assert.True(await bekleme);
         Assert.True(await m.BekleAsync(1, 0, TimeSpan.FromSeconds(5), default));   // eski sürümle gelen hemen döner
     }
+
+    // ------------------------------------------------------------------ CİHAZA İNDİRME (wwwroot/sw.js)
+    private static Regex SwKurali(string ad)
+    {
+        // sw.js'teki JavaScript düzenli ifadesi (/.../i) okunup aynısı .NET'te denenir
+        var m = Regex.Match(File.ReadAllText(Path.Combine(Kok(), "wwwroot", "sw.js")), $@"const {ad} = /(.+?)/i;");
+        Assert.True(m.Success, ad + " sw.js'te bulunamadı");
+        return new Regex(m.Groups[1].Value.Replace(@"\/", "/"), RegexOptions.IgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("/", true)]
+    [InlineData("/Araclar", true)]
+    [InlineData("/Araclar/Detay/12", true)]
+    [InlineData("/Sayfa/kvkk-aydinlatma", true)]
+    [InlineData("/Hesap/Giris", false)]
+    [InlineData("/Hesap/Kayit", false)]
+    [InlineData("/Profil", false)]
+    [InlineData("/Profil/Verilerim", false)]
+    [InlineData("/Rezervasyon/Yeni", false)]
+    [InlineData("/Yonetim", false)]
+    [InlineData("/Yonetim/Musteriler", false)]
+    [InlineData("/Sohbet/Durum", false)]
+    [InlineData("/api/fiyat", false)]
+    [InlineData("/Araclar/Detay/12/../../Profil", false)]
+    [InlineData("/Araclar/Baska", false)]
+    public void Cihaza_sadece_herkese_acik_sayfalar_saklanir(string yol, bool saklanir)
+        => Assert.Equal(saklanir, SwKurali("SAYFA_YOLU").IsMatch(yol));
+
+    [Fact]
+    public void Cikis_formlari_saklanan_sayfada_calisir()
+    {
+        // Saklanan sayfalarda form anahtarı olursa ASP.NET sayfaya "no-store" koyar ve sayfa cihaza inmez;
+        // çıkış bu yüzden anahtarsız, "aynı siteden mi" kontrolüyle korunur (HesapController.Cikis)
+        foreach (var dosya in new[] { "_Layout.cshtml", "_MobilMenu.cshtml" })
+        {
+            var sablon = File.ReadAllText(Path.Combine(Kok(), "Views", "Shared", dosya));
+            Assert.Contains(@"asp-action=""Cikis"" method=""post"" asp-antiforgery=""false""", sablon);
+        }
+    }
+
+    [Theory]
+    [InlineData("same-origin", null, true)]
+    [InlineData("none", null, true)]
+    [InlineData("cross-site", null, false)]
+    [InlineData("same-site", null, false)]
+    [InlineData(null, "https://automarket.ardcek.com", true)]
+    [InlineData(null, "https://kotu-site.com", false)]
+    [InlineData(null, null, false)]
+    public void Cikis_baska_siteden_gonderilemez(string? fetchSite, string? koken, bool beklenen)
+    {
+        var istek = new DefaultHttpContext().Request;
+        istek.Host = new HostString("automarket.ardcek.com");
+        if (fetchSite != null) istek.Headers["Sec-Fetch-Site"] = fetchSite;
+        if (koken != null) istek.Headers.Origin = koken;
+        Assert.Equal(beklenen, Guvenlik.AyniSitedenMi(istek));
+    }
 }

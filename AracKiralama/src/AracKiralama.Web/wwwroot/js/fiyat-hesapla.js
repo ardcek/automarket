@@ -34,11 +34,17 @@
         if (!istek.baslangic || !istek.bitis) return;
 
         dokum?.classList.add("yukleniyor");
-        const cevap = await fetch("/api/fiyat", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(istek),
-        }).then(c => c.json());
+        let cevap;
+        try {
+            cevap = await fetch("/api/fiyat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(istek),
+            }).then(c => c.json());
+        } catch {
+            // İnternet yok (sayfa cihazdaki kopyadan açıldı, wwwroot/sw.js): sayfadaki fiyat kalır, rezervasyon için bağlantı gerekir
+            cevap = { hatalar: ["İnternet bağlantısı yok: güncel fiyat ve müsaitlik bağlantı gelince hesaplanır."], musait: false };
+        }
         dokum?.classList.remove("yukleniyor");
         goster(cevap);
     }
@@ -76,5 +82,6 @@
     }
 
     form.addEventListener("change", hesapla);
+    addEventListener("online", hesapla);   // bağlantı geri gelince fiyatı yeniden hesapla
     hesapla();
 })();

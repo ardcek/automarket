@@ -1167,4 +1167,5 @@ html:not(.animasyon) .hizli-hap.gizli, html:not(.animasyon) .hizli-kirala.gizli 
 .yukleme-cubuk { width: min(220px, 60vw); height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .14); overflow: hidden; }
 .yukleme-cubuk i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ana), var(--vurgu-2, #06b6d4)); transform-origin: 0 50%; transform: scaleX(var(--yuk, .08)); transition: transform .35s ease; }
 .yuklendi .yukleme-ic { transform: scale(.96); transition: transform .45s ease; }
+.yukleme-yuzde { margin-top: -.45rem; font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .75); }
 @media (prefers-reduced-motion: reduce) { .yukleme-isaret::after { animation: none; } .ilk-yukleme .yukleme-ekrani, .yukleme-cubuk i, .yuklendi .yukleme-ic { transition: none; } }
