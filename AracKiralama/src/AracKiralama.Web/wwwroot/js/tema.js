@@ -71,7 +71,7 @@
             };
             const sayfaYuklendi = new Promise(r => addEventListener("load", () => (document.fonts?.ready ?? Promise.resolve()).then(r)));
             const eskiYol = () => {   // service worker yok / çalışmadı: bu sayfanın kendisi yüklenince aç
-                sayfaYuklendi.then(() => requestAnimationFrame(bitir));
+                sayfaYuklendi.then(() => (requestAnimationFrame(bitir), setTimeout(bitir, 120)));
                 setTimeout(bitir, 7000);
             };
             if (!sw) eskiYol();
@@ -83,7 +83,7 @@
                     else if (m.tur === "bitti") {
                         try { localStorage.setItem("site-indirildi", String(Date.now())); } catch { }
                         ilerle(1);
-                        sayfaYuklendi.then(() => requestAnimationFrame(bitir));
+                        sayfaYuklendi.then(() => (requestAnimationFrame(bitir), setTimeout(bitir, 120)));
                     }
                 });
                 navigator.serviceWorker.startMessages?.();
