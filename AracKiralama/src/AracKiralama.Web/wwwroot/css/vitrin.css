@@ -78,8 +78,15 @@ html.animasyon:has(> body.vitrin) { scroll-behavior: smooth; }
 /* ---------- Özel fare imleci (efektler.js → 9; aç / kapa: Ayarlar → Görünüm) ----------
    Nokta fareyi anında, halka yumuşakça izler. Tıklanabilir şeyin üstünde halka büyür, basınca küçülür.
    Sadece fareli bilgisayarda ve "hareketi azalt" kapalıyken; yazı kutularında normal imleç görünür. */
-.imlec-nokta, .imlec-halka { position: fixed; left: 0; top: 0; z-index: 3000; pointer-events: none; opacity: 0; transition: opacity .25s; will-change: transform; }
+.imlec-nokta, .imlec-halka { position: fixed; left: 0; top: 0; z-index: 5000; pointer-events: none; opacity: 0; transition: opacity .25s; will-change: transform; }
 .imlec-gorunur:not(.imlec-yazi) .imlec-nokta, .imlec-gorunur:not(.imlec-yazi) .imlec-halka { opacity: 1; }
+/* İmleç en üst katmanda (efektler.js → popover): telefon menüsünün ve açılış ekranının da üstünde görünür.
+   Tarayıcının popover kutusu stilleri (çerçeve, zemin, ortalama) sıfırlanır. */
+.imlec-nokta[popover], .imlec-halka[popover] { inset: auto; left: 0; top: 0; border: 0; padding: 0; overflow: visible; color: #fff; background-color: transparent; }
+.imlec-nokta[popover] { background-color: var(--ana); }
+/* Popover'ı bilmeyen eski tarayıcı: imleç menünün altında kalır, menü açıkken normal fare oku görünür */
+.ozel-imlec:not(.imlec-ust-katman):has(dialog:modal) .imlec-nokta, .ozel-imlec:not(.imlec-ust-katman):has(dialog:modal) .imlec-halka { opacity: 0 !important; }
+.ozel-imlec:not(.imlec-ust-katman):has(dialog:modal) * { cursor: auto !important; }
 .imlec-nokta { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ana); box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
 .imlec-halka { width: 38px; height: 38px; margin: -19px 0 0 -19px; }
 .imlec-halka::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(var(--ana-rgb), .55); transition: transform .4s var(--egri), background-color .3s, border-color .3s; }

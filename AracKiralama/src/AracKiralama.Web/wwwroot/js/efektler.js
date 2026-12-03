@@ -311,6 +311,17 @@
         halka.setAttribute("aria-hidden", "true");
         document.body.append(nokta, halka);
         kok.classList.add("ozel-imlec");
+        // Telefon menüsü (<dialog>) ve açılış ekranı sayfanın en üst katmanında durur; imleç sıradan bir öğe olsaydı
+        // onların altında kalıp kaybolurdu. İmleç de "popover" olarak en üst katmana konur; bir pencere açılınca
+        // (open niteliği değişince) yeniden en üste alınır. Popover'ı bilmeyen eski tarayıcıda menüde normal ok görünür (vitrin.css).
+        if (typeof nokta.showPopover === "function") {
+            nokta.popover = halka.popover = "manual";
+            kok.classList.add("imlec-ust-katman");
+            const enUste = () => [nokta, halka].forEach(e => { try { if (e.matches(":popover-open")) e.hidePopover(); e.showPopover(); } catch { } });
+            enUste();
+            new MutationObserver(kayitlar => { if (kayitlar.some(k => k.target.tagName === "DIALOG")) enUste(); })
+                .observe(document.body, { subtree: true, attributeFilter: ["open"] });
+        }
 
         let x = -100, y = -100, hx = -100, hy = -100, donuyor = false;
         const adim = () => {
