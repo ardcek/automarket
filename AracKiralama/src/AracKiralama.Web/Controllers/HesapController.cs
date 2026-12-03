@@ -163,9 +163,12 @@ public class HesapController : TemelController
         return RedirectToAction("Duzenle", "Profil", new { donusAdresi = form.DonusAdresi });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, Authorize]
+    // Çıkış düğmesi cihazda saklanan sayfalarda da durur (wwwroot/sw.js); tarayıcı kapanıp açılınca o sayfalardaki form
+    // anahtarı eskir. Çıkışta bu yüzden form anahtarı yerine "istek bu siteden mi geldi" kontrolü yapılır (CSRF koruması sürer).
+    [HttpPost, IgnoreAntiforgeryToken, Authorize]
     public async Task<IActionResult> Cikis()
     {
+        if (!Guvenlik.AyniSitedenMi(Request)) return BadRequest();
         await _girisYonetici.SignOutAsync();
         Basarili("Çıkış yaptınız.");
         return RedirectToAction("Index", "AnaSayfa");

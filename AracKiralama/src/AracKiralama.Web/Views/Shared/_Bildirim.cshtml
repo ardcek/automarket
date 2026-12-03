@@ -5,6 +5,8 @@
 }
 @if (basarili != null || hata != null)
 {
+    // Bildirim tek seferlik: bu sayfa cihazdaki önbelleğe (wwwroot/sw.js) alınmasın, yoksa bildirim sonra tekrar görünür
+    Context.Response.Headers.CacheControl = "no-store";
     <div class="toast-container position-fixed bottom-0 end-0 p-3">
         @foreach (var (mesaj, ikon, renk) in new[] { (basarili, "bi-check-lg", "yesil"), (hata, "bi-exclamation-lg", "kirmizi") })
         {

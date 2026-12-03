@@ -39,34 +39,62 @@
         sessizce(olay.viewTransition);
         if (olay.viewTransition) kok.classList.add("gecisle-geldi");
     });
-    // AÇILIŞ EKRANI (_Layout.cshtml → .yukleme-ekrani): siteye ilk girişte, ekranın üstündeki fotoğraflar ve yazı tipleri
-    // inene kadar gösterilir; sonra her şey bir anda görünür. Sekme başına bir kez (sonraki sayfalar zaten önbellekte, hızlı).
-    // En fazla 7 saniye bekler: yavaş bağlantıda kimse kilitli kalmaz.
-    let ilkGiris = false;
-    try { ilkGiris = kok.hasAttribute("data-vitrin") && !sessionStorage.getItem("acildi"); } catch { /* depolama kapalı: ekran gösterilmez */ }
-    if (ilkGiris) {
-        kok.classList.add("ilk-yukleme");
-        let bitti = false;
-        const bitir = () => {
-            if (bitti) return;
-            bitti = true;
-            try { sessionStorage.setItem("acildi", "1"); } catch { }
-            kok.style.setProperty("--yuk", 1);
-            kok.classList.add("yuklendi");
-            setTimeout(() => { kok.classList.remove("ilk-yukleme", "yuklendi"); document.querySelector(".yukleme-ekrani")?.remove(); }, 650);
-        };
-        // İlerleme çubuğu: ekranın üstünde görünen fotoğraflardan kaçı indi
-        document.addEventListener("DOMContentLoaded", () => {
-            const resimler = [...document.images].filter(r => r.loading !== "lazy");
-            let inen = 0;
-            const toplam = resimler.length + 2;   // + sayfa + yazı tipleri
-            const ilerle = () => kok.style.setProperty("--yuk", Math.min(.95, ++inen / toplam));
-            ilerle();
-            resimler.forEach(r => r.complete ? ilerle() : ["load", "error"].forEach(o => r.addEventListener(o, ilerle, { once: true })));
-            document.fonts?.ready.then(ilerle);
-        });
-        addEventListener("load", () => (document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(bitir)));
-        setTimeout(bitir, 7000);
+    // AÇILIŞ EKRANI + SİTEYİ CİHAZA İNDİRME (_Layout.cshtml → .yukleme-ekrani, wwwroot/sw.js)
+    // Bu tarayıcıda siteye İLK girişte açılış ekranı görünür; bu sırada sitenin herkese açık bütün sayfaları, fotoğrafları,
+    // yazı tipleri cihaza iner (yüzde gösterilir). Bitince ekran kalkar; artık her tıklama ağı beklemeden cihazdan açılır,
+    // internet giderse de site gezilebilir. Sonraki girişlerde ekran yok; değişen sayfalar arkada sessizce tazelenir.
+    // En fazla 30 saniye beklenir: yavaş bağlantıda kalan kısım site açıldıktan sonra arkada inmeye devam eder.
+    // Service worker olmayan tarayıcıda eski davranış: sadece bu sayfanın fotoğrafları ve yazı tipleri beklenir (en fazla 7 sn).
+    if (kok.hasAttribute("data-vitrin")) {
+        const sw = "serviceWorker" in navigator && window.isSecureContext;
+        const baglanti = navigator.connection;
+        const hafif = !!baglanti?.saveData || /(^|-)2g$/.test(baglanti?.effectiveType ?? "");   // veri tasarrufu: büyük fotoğraflar inmez
+        const oku = (depo, k) => { try { return depo.getItem(k); } catch { return "depo-kapali"; } };
+        const ilkGiris = sw ? oku(localStorage, "site-indirildi") == null : oku(sessionStorage, "acildi") == null;
+        const kayit = sw ? navigator.serviceWorker.register("/sw.js").catch(() => null) : Promise.resolve(null);
+
+        if (ilkGiris) {
+            kok.classList.add("ilk-yukleme");
+            let bitti = false;
+            const ilerle = oran => {
+                kok.style.setProperty("--yuk", oran);
+                const yazi = document.querySelector(".yukleme-yuzde");
+                if (yazi) yazi.textContent = "%" + Math.round(oran * 100);
+            };
+            const bitir = () => {
+                if (bitti) return;
+                bitti = true;
+                try { sessionStorage.setItem("acildi", "1"); } catch { }
+                ilerle(1);
+                kok.classList.add("yuklendi");
+                setTimeout(() => { kok.classList.remove("ilk-yukleme", "yuklendi"); document.querySelector(".yukleme-ekrani")?.remove(); }, 650);
+            };
+            const sayfaYuklendi = new Promise(r => addEventListener("load", () => (document.fonts?.ready ?? Promise.resolve()).then(r)));
+            const eskiYol = () => {   // service worker yok / çalışmadı: bu sayfanın kendisi yüklenince aç
+                sayfaYuklendi.then(() => requestAnimationFrame(bitir));
+                setTimeout(bitir, 7000);
+            };
+            if (!sw) eskiYol();
+            else {
+                setTimeout(bitir, 30000);
+                navigator.serviceWorker.addEventListener("message", olay => {
+                    const m = olay.data ?? {};
+                    if (m.tur === "ilerleme") ilerle(m.oran);
+                    else if (m.tur === "bitti") {
+                        try { localStorage.setItem("site-indirildi", String(Date.now())); } catch { }
+                        ilerle(1);
+                        sayfaYuklendi.then(() => requestAnimationFrame(bitir));
+                    }
+                });
+                navigator.serviceWorker.startMessages?.();
+                kayit.then(k => k ? navigator.serviceWorker.ready : Promise.reject())
+                    .then(k => k.active.postMessage({ tur: "indir", hafif }))
+                    .catch(eskiYol);
+            }
+        } else if (sw) {
+            // Sonraki girişler: kopyalar silindiyse (çıkış / giriş yapıldı) ya da eskidiyse arkada yeniden indir
+            addEventListener("load", () => kayit.then(k => k && navigator.serviceWorker.ready).then(k => k?.active?.postMessage({ tur: "tazele", hafif })));
+        }
     }
 
     // Güvenlik ağı: efektler.js yüklenemezse gizli bekleyen bölümler sonsuza dek gizli kalmasın

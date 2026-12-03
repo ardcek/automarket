@@ -27,13 +27,15 @@
     @if (a.AsistanGoster) { <link rel="stylesheet" href="~/css/asistan.css" asp-append-version="true" /> }
 </head>
 <body class="vitrin" data-imlec="@(a.OzelImlec ? "acik" : "kapali")">
-    @* AÇILIŞ EKRANI: siteye ilk girişte (sekme başına bir kez) üstteki fotoğraflar ve yazı tipleri inene kadar görünür, sonra
-       sayfa bütünüyle bir anda açılır. Ne zaman görüneceğine tema.js karar verir; JavaScript yoksa hiç görünmez. Görünüm: vitrin.css *@
+    @* AÇILIŞ EKRANI: bu tarayıcıda siteye ilk girişte, sitenin tamamı cihaza inerken (wwwroot/sw.js) görünür; bitince sayfa
+       bir anda açılır, sonraki tıklamalar beklemeden cihazdan gelir. Ne zaman görüneceğine tema.js karar verir;
+       JavaScript yoksa hiç görünmez. Görünüm: vitrin.css *@
     <div class="yukleme-ekrani" aria-hidden="true">
         <div class="yukleme-ic">
             <span class="yukleme-isaret"><i class="bi @a.LogoIkonu"></i></span>
             <b>@a.FirmaAdi</b>
             <span class="yukleme-cubuk"><i></i></span>
+            <span class="yukleme-yuzde">%0</span>
             <small>@a.Slogan</small>
         </div>
     </div>
@@ -108,7 +110,7 @@
                                     <li><a class="dropdown-item" asp-area="" asp-controller="Profil" asp-action="Duzenle"><i class="bi bi-person"></i> @Icerik.Metin("menu.profil")</a></li>
                                     <li><hr class="dropdown-divider" /></li>
                                     <li>
-                                        <form asp-area="" asp-controller="Hesap" asp-action="Cikis" method="post">
+                                        <form asp-area="" asp-controller="Hesap" asp-action="Cikis" method="post" asp-antiforgery="false">
                                             <button class="dropdown-item text-danger"><i class="bi bi-box-arrow-right text-danger"></i> @Icerik.Metin("menu.cikis")</button>
                                         </form>
                                     </li>
