@@ -119,13 +119,24 @@ public class TurkceDogrulamaMesajlari : IValidationMetadataProvider
 /// SuperAdmin rolündeki kullanıcı aynı zamanda Admin sayılır: Admin'in gördüğü her sayfayı görür.
 /// Böylece veritabanında sadece "SuperAdmin" satırı eklemek yeter (README → "Süper Admin").
 /// Her istekte, giriş çerezinden okunan kimliğe "Admin" rolü eklenir (veritabanına yazılmaz).
+///
+/// PANİK MODU (wwwroot/js/panik.js): Süper Admin'in tarayıcısında "panik=1" çerezi varsa bu istekte Süper Admin rolü
+/// KALDIRILIR, yerine "panik" bilgisi eklenir → site onu sıradan bir Admin gibi görür (menü, sayfalar, listeler, yetkiler).
+/// Çerez yetki VERMEZ, sadece alır: Süper Admin olmayanda hiçbir şeyi değiştirmez.
 /// </summary>
-public class SuperAdminAyniZamandaAdmin : Microsoft.AspNetCore.Authentication.IClaimsTransformation
+public class SuperAdminAyniZamandaAdmin(IHttpContextAccessor istekErisimi) : Microsoft.AspNetCore.Authentication.IClaimsTransformation
 {
+    public const string PanikBilgisi = "panik";
+
     public Task<System.Security.Claims.ClaimsPrincipal> TransformAsync(System.Security.Claims.ClaimsPrincipal kullanici)
     {
-        if (kullanici.IsInRole(Roller.SuperAdmin) && !kullanici.IsInRole(Roller.Admin) && kullanici.Identity is System.Security.Claims.ClaimsIdentity kimlik)
-            kimlik.AddClaim(new System.Security.Claims.Claim(kimlik.RoleClaimType, Roller.Admin));
+        if (kullanici.Identity is not System.Security.Claims.ClaimsIdentity kimlik || !kullanici.IsInRole(Roller.SuperAdmin)) return Task.FromResult(kullanici);
+        if (!kullanici.IsInRole(Roller.Admin)) kimlik.AddClaim(new System.Security.Claims.Claim(kimlik.RoleClaimType, Roller.Admin));
+        if (istekErisimi.HttpContext?.Request.Cookies["panik"] == "1")
+        {
+            foreach (var rol in kimlik.FindAll(c => c.Type == kimlik.RoleClaimType && c.Value == Roller.SuperAdmin).ToList()) kimlik.RemoveClaim(rol);
+            kimlik.AddClaim(new System.Security.Claims.Claim(PanikBilgisi, "1"));
+        }
         return Task.FromResult(kullanici);
     }
 }

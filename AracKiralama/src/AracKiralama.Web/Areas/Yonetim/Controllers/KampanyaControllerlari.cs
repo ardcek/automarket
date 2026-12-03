@@ -183,7 +183,7 @@ public class MusteriAlanlariController : YonetimController
         form.Aktar(alan);
         _vt.MusteriAlanlari.Add(alan);   // INSERT INTO "MusteriAlanlari" ...
         await _vt.SaveChangesAsync();
-        Basarili($"\"{alan.Ad}\" eklendi. Kayıt formunda ve profilde sorulur; kampanyalarda koşul olarak seçilebilir.");
+        Basarili($"\"{alan.Ad}\" eklendi. Kayıt formunda ve profilde sorulur" + (User.IsInRole(Roller.SuperAdmin) ? "; kampanyalarda koşul olarak seçilebilir." : "."));
         return RedirectToAction(nameof(Index));
     }
 
@@ -213,7 +213,8 @@ public class MusteriAlanlariController : YonetimController
         // Bir kampanyanın koşuluysa silinmez (yoksa "Öğretmen indirimi" herkese uygulanmaya başlardı)
         if (await _vt.Kampanyalar.AnyAsync(k => k.MusteriAlanId == id))
         {
-            Hata("Bu bilgi bir kampanyada koşul olarak kullanılıyor. Önce Kampanyalar'dan o kampanyayı değiştirin ya da silin.");
+            Hata(User.IsInRole(Roller.SuperAdmin) ? "Bu bilgi bir kampanyada koşul olarak kullanılıyor. Önce Kampanyalar'dan o kampanyayı değiştirin ya da silin."
+                : "Bu bilgi şu anda başka bir ayarda kullanıldığı için silinemez; yerine \"Yayında\" kutusunu kapatabilirsiniz.");
             return RedirectToAction(nameof(Index));
         }
         await _vt.MusteriAlanDegerleri.Where(d => d.AlanId == id).ExecuteDeleteAsync();   // DELETE FROM "MusteriAlanDegerleri" WHERE "AlanId" = id

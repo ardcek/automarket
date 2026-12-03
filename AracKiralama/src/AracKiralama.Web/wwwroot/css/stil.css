@@ -400,3 +400,6 @@ body:not(.vitrin) .sifre-oner { border: 0; background: none; padding: .25rem 0; 
 }
 .yonetim-ust > form { min-width: 0; } .yonetim-ust .btn-ikon { flex: none; } .destek-ust .btn { display: inline-flex; align-items: center; white-space: nowrap; flex: none; } .destek-ust .btn[hidden] { display: none; }
 @media (max-width: 575.98px) { .yonetim-ust { gap: .5rem; } .yonetim-ust .input-group-text { display: none; } .destek-ust .btn i { margin: 0 !important; } .destek-ust [data-kapat] { font-size: 0; }  .destek-ust [data-kapat] i { font-size: 1rem; } .yonetim-icerik:has(.destek) { padding: .5rem; } }
+
+/* ---------- Panik modu (js/panik.js): Süper Admin'e özel her şey o an gizlenir ---------- */
+html.panik [data-super], html.panik .super-satir { display: none !important; }

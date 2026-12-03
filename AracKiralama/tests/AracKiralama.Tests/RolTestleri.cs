@@ -48,8 +48,8 @@ public class RolTestleri
     public async Task Super_admin_ayni_zamanda_admin_sayilir()
     {
         var kimlik = new ClaimsIdentity([new Claim(ClaimTypes.Role, Roller.SuperAdmin)], "deneme");
-        var kullanici = await new SuperAdminAyniZamandaAdmin().TransformAsync(new ClaimsPrincipal(kimlik));
-        kullanici = await new SuperAdminAyniZamandaAdmin().TransformAsync(kullanici);   // iki kez çalışsa da tek "Admin" eklenir
+        var kullanici = await new SuperAdminAyniZamandaAdmin(new Microsoft.AspNetCore.Http.HttpContextAccessor()).TransformAsync(new ClaimsPrincipal(kimlik));
+        kullanici = await new SuperAdminAyniZamandaAdmin(new Microsoft.AspNetCore.Http.HttpContextAccessor()).TransformAsync(kullanici);   // iki kez çalışsa da tek "Admin" eklenir
 
         Assert.True(kullanici.IsInRole(Roller.Admin));
         Assert.Single(kullanici.FindAll(ClaimTypes.Role), c => c.Value == Roller.Admin);
@@ -59,7 +59,7 @@ public class RolTestleri
     public async Task Admin_super_admin_sayilmaz()
     {
         var kimlik = new ClaimsIdentity([new Claim(ClaimTypes.Role, Roller.Admin)], "deneme");
-        var kullanici = await new SuperAdminAyniZamandaAdmin().TransformAsync(new ClaimsPrincipal(kimlik));
+        var kullanici = await new SuperAdminAyniZamandaAdmin(new Microsoft.AspNetCore.Http.HttpContextAccessor()).TransformAsync(new ClaimsPrincipal(kimlik));
         Assert.False(kullanici.IsInRole(Roller.SuperAdmin));
     }
 
@@ -76,4 +76,47 @@ public class RolTestleri
     [Fact]
     public void Super_admin_panele_girebilir()
         => Assert.Contains(Roller.SuperAdmin, Roller.Yonetim.Split(','));
+
+    // ---- PANİK MODU: "panik=1" çerezi Süper Admin'i o istekte Admin yapar; başkasına yetki vermez ----
+    private static async Task<ClaimsPrincipal> PanikteAsync(string[] roller, bool cerez)
+    {
+        var istek = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        if (cerez) istek.Request.Headers.Cookie = "panik=1";
+        var kimlik = new ClaimsIdentity(roller.Select(r => new Claim(ClaimTypes.Role, r)), "deneme");
+        return await new SuperAdminAyniZamandaAdmin(new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = istek }).TransformAsync(new ClaimsPrincipal(kimlik));
+    }
+
+    [Fact]
+    public async Task Panik_modunda_super_admin_admin_gibi_gorunur()
+    {
+        var k = await PanikteAsync([Roller.SuperAdmin], cerez: true);
+        Assert.False(k.IsInRole(Roller.SuperAdmin));
+        Assert.True(k.IsInRole(Roller.Admin));
+        Assert.True(k.HasClaim(SuperAdminAyniZamandaAdmin.PanikBilgisi, "1"));
+        Assert.True((await PanikteAsync([Roller.SuperAdmin], cerez: false)).IsInRole(Roller.SuperAdmin));   // çerez yoksa normal
+    }
+
+    [Theory]
+    [InlineData(Roller.Admin)]
+    [InlineData(Roller.Personel)]
+    [InlineData(Roller.Musteri)]
+    public async Task Panik_cerezi_baskasina_yetki_vermez_ve_iz_birakmaz(string rol)
+    {
+        var k = await PanikteAsync([rol], cerez: true);
+        Assert.False(k.IsInRole(Roller.SuperAdmin));
+        Assert.False(k.HasClaim(c => c.Type == SuperAdminAyniZamandaAdmin.PanikBilgisi));
+        Assert.Equal(rol == Roller.Admin, k.IsInRole(Roller.Admin));
+    }
+
+    [Fact]
+    public void Super_admin_sayfalarinin_menusu_panik_listesinde()
+    {
+        // Yönetim şablonundaki SuperMenuleri listesi, [Authorize(Roles = SuperAdmin)] olan bütün yönetim sayfalarını içermeli
+        var superler = typeof(PanelController).Assembly.GetTypes()
+            .Where(t => t.IsSubclassOf(typeof(YonetimController)) && Roller_(t).Contains(Roller.SuperAdmin)).Select(t => t.Name.Replace("Controller", ""));
+        var kok = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!Directory.Exists(Path.Combine(kok!.FullName, "src"))) kok = kok.Parent;
+        var sablon = File.ReadAllText(Path.Combine(kok.FullName, "src", "AracKiralama.Web", "Views", "Shared", "_YonetimLayout.cshtml"));
+        Assert.All(superler, s => Assert.Contains($"\"{s}\"", sablon));
+    }
 }

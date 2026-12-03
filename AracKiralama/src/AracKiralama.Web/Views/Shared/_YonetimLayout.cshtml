@@ -9,17 +9,25 @@
     var a = Icerik.Ayarlar;
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var superMi = User.IsInRole(Roller.SuperAdmin);
+    // Panik modu (wwwroot/js/panik.js): gerçekte Süper Admin, şu an Admin görünümünde. Ad ve rol yazısı "Admin" olur.
+    var panikte = User.HasClaim(SuperAdminAyniZamandaAdmin.PanikBilgisi, "1");
+    var panikIzni = superMi || panikte;
+    // Bu sayfa sadece Süper Admin'e açıksa panik modunda Admin'in ana ekranına geçilir
+    var superSayfa = Context.GetEndpoint()?.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Any(y => y.Roles == Roller.SuperAdmin) == true
+                     || controller == "Panel" && ViewContext.RouteData.Values["action"]?.ToString() == "Index";   // ana ekranın kısayolları iki rolde farklı
     var adminMi = User.IsInRole(Roller.Admin);   // süper admin de Admin sayılır
     var bekleyenDestek = VeriTabani.SohbetGorusmeleri.Count(g => g.Durum == SohbetDurumu.Bekliyor);
     var bekleyenTalep = VeriTabani.Rezervasyonlar.Count(r => r.Durum == RezervasyonDurumu.OnayBekliyor);
 }
 @functions {
+    // Sadece Süper Admin'in gördüğü menüler: panik modunda anında gizlenir
+    static readonly string[] SuperMenuleri = ["YapayZeka", "Duzenleyici", "Ozellikler", "Kampanyalar", "Ayarlar", "Metinler", "Sayfalar", "Gorseller"];
     // Menü linki çizen küçük yardımcı: aktif sayfayı vurgular.
     Microsoft.AspNetCore.Html.IHtmlContent Menu(string controller, string ikon, string yazi, string? aktifController, int rozet = 0)
     {
         var aktif = controller == aktifController ? "aktif" : "";
         var rozetHtml = rozet > 0 ? $"<span class=\"badge rounded-pill text-bg-warning\">{rozet}</span>" : "";
-        return new Microsoft.AspNetCore.Html.HtmlString($"<a class=\"{aktif}\" href=\"/Yonetim/{controller}\"><i class=\"bi {ikon}\"></i>{Bicim.Guvenli(yazi)}{rozetHtml}</a>".Replace("<a ", controller == "Destek" ? "<a data-destek-rozet " : "<a "));
+        return new Microsoft.AspNetCore.Html.HtmlString($"<a class=\"{aktif}\" href=\"/Yonetim/{controller}\"><i class=\"bi {ikon}\"></i>{Bicim.Guvenli(yazi)}{rozetHtml}</a>".Replace("<a ", controller == "Destek" ? "<a data-destek-rozet " : SuperMenuleri.Contains(controller) ? "<a data-super " : "<a "));
     }
 }
 <!DOCTYPE html>
@@ -27,12 +35,12 @@
 <head>
     <partial name="_Head" />
 </head>
-<body>
+<body data-panik-izin="@(panikIzni ? "1" : "0")" data-super-sayfa="@(superSayfa && superMi ? "1" : "0")">
     <div class="yonetim-kabuk">
         <aside class="yonetim-menu offcanvas-lg offcanvas-start" tabindex="-1" id="yonetimMenu">
             <div class="offcanvas-body">
                 <div class="logo-alani d-flex justify-content-between align-items-center">
-                    <a class="logo" href="/Yonetim"><span class="logo-isaret"><i class="bi @a.LogoIkonu"></i></span> @a.FirmaAdi <small>@(superMi ? "Süper Panel" : "Panel")</small></a>
+                    <a class="logo" href="/Yonetim"><span class="logo-isaret"><i class="bi @a.LogoIkonu"></i></span> @a.FirmaAdi <small data-panik-yazi="Panel">@(superMi ? "Süper Panel" : "Panel")</small></a>
                     <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#yonetimMenu" aria-label="Kapat"></button>
                 </div>
                 <nav class="yonetim-linkler">
@@ -41,7 +49,7 @@
                     @if (superMi)
                     {
                         @* SÜPER ADMİN: siteyi kolayca değiştirme araçları *@
-                        <div class="grup">Site Düzenleme</div>
+                        <div class="grup" data-super>Site Düzenleme</div>
                         @Menu("YapayZeka", "bi-stars", "Yapay Zekâ Asistanı", controller)
                         @Menu("Duzenleyici", "bi-magic", "Site Düzenleyici", controller)
                         @Menu("Ozellikler", "bi-funnel", "Filtreler ve Özellikler", controller)
@@ -68,7 +76,7 @@
 
                     @if (superMi)
                     {
-                        <div class="grup">Site İçeriği</div>
+                        <div class="grup" data-super>Site İçeriği</div>
                         @Menu("Ayarlar", "bi-sliders", "Bütün ayarlar", controller)
                         @Menu("Metinler", "bi-fonts", "Bütün yazılar", controller)
                         @Menu("Sayfalar", "bi-file-earmark-text", "Sayfalar", controller)
@@ -81,8 +89,8 @@
                     }
                 </nav>
                 <div class="kullanici-alani d-flex align-items-center gap-2">
-                    <span class="avatar">@User.Identity?.Name?[..1].ToUpperInvariant()</span>
-                    <div class="min-w-0 flex-grow-1"><div class="small fw-semibold text-truncate">@User.Identity?.Name</div><div class="small text-muted">@(superMi ? "Süper Admin" : adminMi ? "Yönetici" : "Personel")</div></div>
+                    <span class="avatar" data-panik-dokun data-panik-yazi="A">@(panikte ? "A" : User.Identity?.Name?[..1].ToUpperInvariant())</span>
+                    <div class="min-w-0 flex-grow-1"><div class="small fw-semibold text-truncate" data-panik-yazi="Admin">@(panikte ? "Admin" : User.Identity?.Name)</div><div class="small text-muted" data-panik-yazi="Yönetici">@(superMi ? "Süper Admin" : adminMi ? "Yönetici" : "Personel")</div></div>
                     <form asp-area="" asp-controller="Hesap" asp-action="Cikis" method="post"><button class="btn btn-sade btn-ikon btn-sm" aria-label="Çıkış"><i class="bi bi-box-arrow-right"></i></button></form>
                 </div>
             </div>
@@ -109,6 +117,7 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/genel.js" asp-append-version="true"></script>
     <script src="~/js/destek-rozet.js" asp-append-version="true"></script>
+    @if (panikIzni) { <script src="~/js/panik.js" asp-append-version="true"></script> }
     @{ ViewData["jQueryYuklu"] = true; }   @* _FormDogrulama jQuery'yi ikinci kez yüklemesin *@
     @await RenderSectionAsync("Scripts", required: false)
 </body>

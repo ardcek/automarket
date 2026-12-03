@@ -57,10 +57,10 @@ public class MusterilerController : YonetimController
     }
 
     /// <summary>
-    /// Sadece Personel olan biri Süper Admin hesaplarını görmez (listede çıkmaz, detayı açılmaz).
-    /// Admin ve Süper Admin herkesi görür (Süper Admin, Program.cs'teki dönüşümle Admin de sayılır).
+    /// Süper Admin hesaplarını sadece Süper Admin görür. Admin ve Personel için Süper Admin YOKTUR: listede çıkmaz,
+    /// detayı açılmaz (404), rol filtresinde seçeneği bile yoktur. Panik modundaki Süper Admin de Admin gibi görür.
     /// </summary>
-    private bool SuperAdminGizli => !User.IsInRole(Roller.Admin);
+    private bool SuperAdminGizli => !User.IsInRole(Roller.SuperAdmin);
 
     /// <summary>Kullanıcı numarası → en yüksek rolü.</summary>
     private async Task<Dictionary<string, string>> RolleriAsync()
@@ -121,11 +121,13 @@ public class PersonelController : YonetimController
 
     public async Task<IActionResult> Index()
     {
-        // Her kişi bir kez, en yüksek rolüyle listelenir (Süper Admin > Admin > Personel)
+        // Her kişi bir kez, en yüksek rolüyle listelenir (Süper Admin > Admin > Personel).
+        // Süper Admin'leri sadece Süper Admin görür: Admin'in listesinde hiç yer almazlar.
         var liste = new List<(Kullanici Kullanici, string Rol)>();
-        foreach (var rol in new[] { Roller.SuperAdmin, Roller.Admin, Roller.Personel })
+        var superler = (await _kullanicilar.GetUsersInRoleAsync(Roller.SuperAdmin)).Select(k => k.Id).ToHashSet();
+        foreach (var rol in User.IsInRole(Roller.SuperAdmin) ? [Roller.SuperAdmin, Roller.Admin, Roller.Personel] : new[] { Roller.Admin, Roller.Personel })
             foreach (var k in await _kullanicilar.GetUsersInRoleAsync(rol))
-                if (liste.All(x => x.Kullanici.Id != k.Id)) liste.Add((k, rol));
+                if (liste.All(x => x.Kullanici.Id != k.Id) && (rol == Roller.SuperAdmin || !superler.Contains(k.Id))) liste.Add((k, rol));
         return View(liste);
     }
 
@@ -156,6 +158,7 @@ public class PersonelController : YonetimController
     public async Task<IActionResult> YetkiVer(string eposta, string rol)
     {
         var kullanici = string.IsNullOrWhiteSpace(eposta) ? null : await _kullanicilar.FindByEmailAsync(eposta.Trim());
+        if (kullanici != null && await GizliMiAsync(kullanici)) kullanici = null;   // Süper Admin, Admin için "yok"
         if (kullanici == null) { Hata($"\"{eposta}\" e-postasıyla üye bulunamadı. Önce sitede üye olması gerekir."); return RedirectToAction(nameof(Index)); }
         return await RolVerAsync(kullanici, rol);
     }
@@ -165,7 +168,7 @@ public class PersonelController : YonetimController
     public async Task<IActionResult> RolDegistir(string id, string rol)
     {
         var kullanici = await _kullanicilar.FindByIdAsync(id);
-        if (kullanici == null) { Hata("Kullanıcı bulunamadı."); return Geri(); }
+        if (kullanici == null || await GizliMiAsync(kullanici)) { Hata("Kullanıcı bulunamadı."); return Geri(); }
         return await RolVerAsync(kullanici, rol);
     }
 
@@ -186,7 +189,7 @@ public class PersonelController : YonetimController
     private async Task<IActionResult> RolVerAsync(Kullanici kullanici, string rol)
     {
         var engel = rol != Roller.Musteri && !Roller.Verebilecegi(User).Contains(rol)
-            ? (User.IsInRole(Roller.SuperAdmin) ? "Geçersiz yetki." : "Admin sadece Admin ya da Personel yetkisi verebilir.")
+            ? "Geçersiz yetki."
             : await EngelAsync(kullanici);
         if (engel != null) { Hata(engel); return Geri(); }
 
@@ -317,10 +320,13 @@ public class PersonelController : YonetimController
     private async Task<string?> EngelAsync(Kullanici kullanici)
     {
         if (kullanici.Id == KullaniciId) return "Kendi yetkinizi değiştiremezsiniz.";
-        if (!User.IsInRole(Roller.SuperAdmin) && await _kullanicilar.IsInRoleAsync(kullanici, Roller.SuperAdmin))
-            return "Süper Admin hesaplarını sadece bir Süper Admin değiştirebilir.";
+        if (await GizliMiAsync(kullanici)) return "Kullanıcı bulunamadı.";   // varlığı bile söylenmez
         return null;
     }
+
+    /// <summary>Bu kişi Süper Admin mi ve işlemi yapan Süper Admin değil mi? (O zaman kişi "yok" sayılır.)</summary>
+    private async Task<bool> GizliMiAsync(Kullanici kullanici)
+        => !User.IsInRole(Roller.SuperAdmin) && await _kullanicilar.IsInRoleAsync(kullanici, Roller.SuperAdmin);
 
     /// <summary>Müşteri / Personel / Admin / Süper Admin rollerinden sadece verileni bırakır.</summary>
     private async Task RolleriAyarlaAsync(Kullanici kullanici, string rol)
