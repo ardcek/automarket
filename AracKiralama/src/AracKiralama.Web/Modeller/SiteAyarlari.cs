@@ -61,7 +61,8 @@ public class SiteAyarlari
     [Ayar("Görünüm", "Özel fare imleci", Aciklama = "Bilgisayarda farenin yerine renkli nokta + halka. Telefonda ve 'hareketi azalt' açık cihazlarda zaten çıkmaz.")]
     public bool OzelImlec { get; set; } = true;
 
-    [Ayar("Görünüm", "Logo ikonu", Aciklama = "Bootstrap ikon adı, örn: bi-signpost-split-fill, bi-car-front-fill")]
+    // Eski "Logo ikonu" ayarı: 3 Aralık 2026'dan beri logo sadece yazı (firma adı); sütun veritabanında kaldığı için alan duruyor,
+    // panelde gösterilmez.
     public string LogoIkonu { get; set; } = "bi-signpost-split-fill";
 
     // ---------------- ANA SAYFA ----------------
