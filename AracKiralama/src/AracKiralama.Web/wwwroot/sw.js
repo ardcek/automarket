@@ -193,7 +193,7 @@ async function taramaYap({ ilerleme, hafif }) {
         bitenDosya++; ilerlet();
     };
 
-    // Aynı anda 4 sayfa + 6 dosya: sunucuyu boğmadan hızlı. İndirilen sayfa yeni sayfa / dosya bulabilir:
+    // Aynı anda 6 sayfa + 6 dosya (sunucu sayfaları bellekten verir: Yardimcilar/VitrinOnbellegi.cs). İndirilen sayfa yeni sayfa / dosya bulabilir:
     // işçi, kuyruk boşsa ve hâlâ inen bir sayfa varsa biraz bekleyip tekrar bakar.
     let inenSayfa = 0, sayfaIsiBitti = false;
     const calis = async (kuyrugu, isi, adet, bekleMi) => {
@@ -209,7 +209,7 @@ async function taramaYap({ ilerleme, hafif }) {
     };
     const sayfaIsi = async yol => { inenSayfa++; try { await sayfaIndir(yol); } finally { inenSayfa--; } };
     await Promise.all([
-        calis(kuyruk, sayfaIsi, 4, () => inenSayfa > 0).then(() => { sayfaIsiBitti = true; }),
+        calis(kuyruk, sayfaIsi, 6, () => inenSayfa > 0).then(() => { sayfaIsiBitti = true; }),
         calis(dosyaKuyrugu, dosyaIndir, 6, () => !sayfaIsiBitti),
     ]);
 

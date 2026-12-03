@@ -144,6 +144,7 @@ builder.Services.AddControllersWithViews(secenek =>
 builder.Services.Configure<WebEncoderOptions>(s => s.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All)); // "ş" → "&#x15F;" olmasın
 builder.Services.AddOpenApi();        // API dokümantasyonu (/swagger)
 builder.Services.AddHealthChecks();   // /health → sunucu ayakta mı?
+builder.Services.VitrinOnbellegiEkle();   // herkese açık sayfalar bir kez üretilip bellekte tutulur (Yardimcilar/VitrinOnbellegi.cs)
 builder.GuvenlikEkle();   // hız sınırı, CSRF, güvenli çerezler, gerçek ziyaretçi adresi (Yardimcilar/Guvenlik.cs)
 
 var app = builder.Build();
@@ -206,6 +207,7 @@ app.UseRateLimiter();     // Yardimcilar/Guvenlik.cs
 app.UseAuthentication();
 app.UseSifreKontrolu();   // geçici şifreyle giren kişi önce yeni şifresini belirler
 app.UseAuthorization();
+app.UseVitrinOnbellegi(); // giriş yapmamış ziyaretçiye hazır sayfa; panelde değişiklik olunca temizlenir
 
 app.MapStaticAssets();
 app.MapHealthChecks("/health");

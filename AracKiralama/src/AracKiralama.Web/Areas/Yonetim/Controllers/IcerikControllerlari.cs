@@ -52,6 +52,7 @@ public class AyarlarController : YonetimController
     {
         var mevcut = await _vt.SiteAyarlari.FirstAsync();
         form.Id = mevcut.Id;
+        BoslariDoldur(form);
         _vt.Entry(mevcut).CurrentValues.SetValues(form);   // formdaki bütün değerleri mevcut kayda kopyala
         await _vt.SaveChangesAsync();
         _icerik.Yenile();
@@ -89,6 +90,20 @@ public class AyarlarController : YonetimController
     }
 
     /// <summary>SiteAyarlari'ndaki [Ayar] etiketli özellikleri form alanı listesine çevirir.</summary>
+    /// <summary>
+    /// Boş bırakılan kutu tarayıcıdan "boş" değil "yok" (null) olarak gelir. Zorunlu (string, ? işaretsiz) metin alanında
+    /// bu veritabanında hata verir (örn. KVKK → "Veri sorumlusunun unvanı" boş bırakılınca Ayarlar kaydedilemiyordu).
+    /// Bu alanlar boş yazıyla doldurulur; site boş değeri zaten "varsayılanı kullan" diye okur.
+    /// </summary>
+    public static void BoslariDoldur(SiteAyarlari form)
+    {
+        var bosluk = new NullabilityInfoContext();
+        foreach (var ozellik in typeof(SiteAyarlari).GetProperties())
+            if (ozellik.PropertyType == typeof(string) && ozellik.CanWrite && ozellik.GetValue(form) == null
+                && bosluk.Create(ozellik).WriteState == NullabilityState.NotNull)
+                ozellik.SetValue(form, "");
+    }
+
     private static List<AyarAlani> AlanlariOlustur(SiteAyarlari ayarlar)
     {
         var alanlar = new List<AyarAlani>();

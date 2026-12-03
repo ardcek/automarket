@@ -417,4 +417,41 @@ public class GuvenlikVeSohbetTestleri
         if (koken != null) istek.Headers.Origin = koken;
         Assert.Equal(beklenen, Guvenlik.AyniSitedenMi(istek));
     }
+
+    // ------------------------------------------------------------------ VİTRİN ÖNBELLEĞİ VE AYARLAR
+    [Theory]
+    [InlineData("/Araclar?MarkaId=3", true)]
+    [InlineData("/Araclar?KategoriId=2&Sayfa=2&Siralama=fiyat-artan", true)]
+    [InlineData("/Araclar?MarkaId=3&KategoriId=2", false)]
+    [InlineData("/Araclar/Detay/5?AlisSubeId=1", false)]
+    [InlineData("/Sayfa/sss", true)]
+    [InlineData("/Hesap/Giris", false)]
+    [InlineData("/Profil", false)]
+    public void Isitici_sadece_herkese_acik_tek_filtreli_sayfalari_uretir(string adres, bool beklenen)
+        => Assert.Equal(beklenen, VitrinIsitici.TakipEdilir(adres));
+
+    [Fact]
+    public void Sunucu_ve_tarayici_ayni_sayfa_kuralini_kullanir()
+    {
+        foreach (var yol in new[] { "/", "/Araclar", "/Araclar/Detay/7", "/Sayfa/kvkk", "/Hesap/Giris", "/Profil", "/Yonetim", "/Araclar/Baska" })
+            Assert.Equal(SwKurali("SAYFA_YOLU").IsMatch(yol), VitrinOnbellegi.Yol().IsMatch(yol));
+    }
+
+    [Fact]
+    public void Gizli_cerezli_cevap_onbellege_girmez_bildirim_silme_girer()
+    {
+        Assert.True(VitrinOnbellegi.CerezlerZararsiz(default));
+        Assert.True(VitrinOnbellegi.CerezlerZararsiz(".AspNetCore.Mvc.CookieTempDataProvider=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; samesite=lax; httponly"));
+        Assert.False(VitrinOnbellegi.CerezlerZararsiz(".AspNetCore.Antiforgery.x=CfDJ8abc; path=/; samesite=strict; httponly"));
+        Assert.False(VitrinOnbellegi.CerezlerZararsiz(".AspNetCore.Mvc.CookieTempDataProvider=CfDJ8dolu; path=/"));
+    }
+
+    [Fact]
+    public void Ayarlarda_bos_birakilan_zorunlu_metin_kaydedilebilir()
+    {
+        var form = new SiteAyarlari { VeriSorumlusuUnvani = null!, InstagramAdresi = null };
+        AracKiralama.Areas.Yonetim.Controllers.AyarlarController.BoslariDoldur(form);
+        Assert.Equal("", form.VeriSorumlusuUnvani);   // zorunlu alan: boş yazı
+        Assert.Null(form.InstagramAdresi);            // isteğe bağlı alan (string?): olduğu gibi
+    }
 }
