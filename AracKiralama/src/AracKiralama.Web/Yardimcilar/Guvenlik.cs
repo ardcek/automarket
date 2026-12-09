@@ -84,6 +84,14 @@ public static class Guvenlik
         s.ConfigureApplicationCookie(c => { c.Cookie.HttpOnly = true; c.Cookie.SameSite = SameSiteMode.Lax; c.Cookie.SecurePolicy = guvenli; });
         s.AddAntiforgery(a => { a.Cookie.HttpOnly = true; a.Cookie.SameSite = SameSiteMode.Lax; a.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; });   // HTTPS'te yine Secure olur
         s.Configure<CookieTempDataProviderOptions>(t => { t.Cookie.HttpOnly = true; t.Cookie.SecurePolicy = guvenli; });
+        // USB ile kurulan kopya kendi çerez adlarını kullanır: aynı adreste daha önce açılan geliştirme kopyasının
+        // (başka anahtarlarla şifrelenmiş) çerezleri okunmaz, ikisi birbirinin oturumunu ve formlarını bozmaz.
+        if (YerelKurulum.Mi)
+        {
+            s.ConfigureApplicationCookie(c => c.Cookie.Name = ".Rota.Yerel.Oturum");
+            s.AddAntiforgery(a => a.Cookie.Name = ".Rota.Yerel.Form");
+            s.Configure<CookieTempDataProviderOptions>(t => t.Cookie.Name = ".Rota.Yerel.Bildirim");
+        }
         s.AddHsts(h => h.MaxAge = TimeSpan.FromDays(365));
 
         // ---- CSRF: bütün POST'larda otomatik (unutulan [ValidateAntiForgeryToken] kalmasın) ----

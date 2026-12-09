@@ -374,40 +374,46 @@ Başka koşullar da aynı ekrandan: kategori ("SUV'larda %10"), marka, araç öz
 
 **Yönetim → Yapay Zekâ Asistanı** (`/Yonetim/YapayZeka`). İnternet gerekmez; kurulum: [yapay-zeka/BENI-OKU.md](../yapay-zeka/BENI-OKU.md).
 
-1. İsteği yazın → **Gönder**.
-2. Yapay zekâ "Anladığım: …" yazar ve yapacaklarını **kart kart** gösterir. Kartlardaki değerleri değiştirebilir, istemediğinizin işaretini kaldırabilirsiniz. Yazı / renk değişikliğini **Önizle** ile görün.
-3. **Seçilenleri uygula.** Yanlışsa sayfanın altındaki **Geçmiş → Geri al**.
+1. İsteği yazın → **Enter**. Sohbettir: devamını aynı yerde isteyin ("bunu %20 yap"), konu değişince **Yeni sohbet**.
+2. Yapay zekâ "Anladığım: …" yazar. Hatasız ve risksiz değişiklikler **hemen uygulanır** (altında "Uygulandı" + bakılacak sayfa + **Geri al**). Silme, toplu fiyat, rezervasyon ve kullanıcı işlemlerinde kartları gösterip bekler: değerleri **Değerleri düzenle**'den değiştirip **Seçilenleri uygula**. Yazı / renk değişikliğini **Önizle** ile görün.
+3. Sorulara ("bu ay ciro ne?", "yarın İstanbul'da hangi SUV'lar boş?", "Ayşe Yılmaz'ın rezervasyonları") veritabanına bakarak cevap verir; baktığı veriyi "Veriye bakıldı" altında görebilirsiniz.
 
-**Gerçek modelle denenmiş istekler** (2026-11-11; orta model 11/11, küçük model 10/11 doğru; tekrar denemek için `node AracKiralama/tests/uctan-uca/yapay-zeka.mjs`):
+**Gerçek modelle denenmiş istekler** (2026-12-03; 35B 52/52, 9B 50/52; hepsi uygulanıp geri alındı; tekrar denemek için `node AracKiralama/tests/uctan-uca/yapay-zeka-tam.mjs --uygulama`, örnek verilerle). Bir kısmı:
 
 | İstek | Asistanın yaptığı |
 |---|---|
 | Meslek gruplarına göre indirim yap, filtrede de indirimli araçlar görünsün | Meslek bilgisi + meslek başına kampanya (filtre zaten açıksa ayara dokunmaz) |
-| Araçlara klima bilgisi ekle, bütün araçlarda olsun, filtrede seçilebilsin | Var/Yok özelliği + 47 araca değer |
-| SUV kategorisindeki araçların fiyatını %10 artır | Toplu fiyat değişikliği (örnek araçla önce/sonra) |
-| SUV'larda 7 gün ve üzeri kiralamalara %12 indirim yap | Kategori + en az gün koşullu kampanya |
-| Ana sayfadaki büyük başlık "Yolculuk burada başlar" olsun | Üç parçalı başlığı böler: Yolculuk [burada] başlar |
-| Butonların rengi turuncu olsun | Ana renk ayarı (önizlenebilir) |
-| Siteye Sıkça Sorulan Sorular sayfası ekle, üst menüde görünsün | Yeni sayfa, içeriğini de yazar |
-| Kar zinciri ek hizmetinin günlük fiyatı 150 lira olsun | Var olan ek hizmeti günceller |
-| Çocuk koltuğu ek hizmeti ekle, günlüğü 100 lira | Yeni ek hizmet |
-| Ekonomi kategorisini öğrencilere %20 indirimli yap | Müşteri bilgisi + kategori koşullu kampanya |
-| Öğretmen indirimini %20 yap | Var olan kampanyayı günceller |
-| Kaç tane kampanya var? | Sadece cevap, değişiklik yok |
+| Araçlara bagaj hacmi bilgisi ekle, filtrede seçilebilsin | Hazır özellik: araçların değeri katalogdan kendiliğinden dolar |
+| SUV kategorisindeki araçların fiyatını %10 artır | Toplu fiyat (riskli: onay bekler, örnek araçla önce/sonra) |
+| 07 UMA 740 plakalı aracın günlük fiyatını 6200 yap | Tek aracın fiyatı (hemen) |
+| Filoya 34 RTA 2026 plakalı 2025 beyaz Clio ekle, günlüğü 1650, Kadıköy'de | Araç ekler; eksik bilgiler ve fotoğraf filodaki Clio'dan |
+| Toyota marka 2025 Corolla ekle: plaka 06 TYT 25… | Önce marka, sonra araç |
+| Yeni bir Clio ekle | Plakasını sorar (uydurmaz) |
+| 06 YV 901'i yarın akşama kadar bakıma al | Bakım kaydı; aracın kiralaması çakışıyorsa söyler |
+| RZ-2026-1680 talebini onayla | Onay (çakışan bekleyen talepler otomatik reddedilir; riskli) |
+| Ahmet Şahin'i kara listeye al, ödeme yapmadı | Kara liste (riskli); Süper Admin hesaplarına asla dokunmaz |
+| SSS sayfasına "Depozito ne zaman iade edilir?" sorusunu ekle | Var olan SSS sayfasının sonuna soru + cevap |
+| Mobil Wi-Fi hizmetini sitede gizle | Silmez, pasif yapar |
+| Geçen ay en çok kazandıran şube hangisiydi? | Gelir sorgusu → cevap |
+| Öğretmenlere %15 indirim yap → bunu %20 yap | İkinci mesaj ilk kampanyayı günceller |
+| Rezervasyon sayfasına harita ekle | "Panelden yapılamıyor" + Kod modunda dene |
 
-**Panelin yapamadığı istekler** ("araç kartında kilometre de görünsün" gibi) için **Kod modu** sekmesi: yapay zekâ dosyaları seçer, değişikliği yazar, geçici kopyada derleyip dener; "Uygula" dosyaları yedekleyip değiştirir. Küçük değişikliklerde iyidir; sonucu her zaman okuyun. Denemek için: `node AracKiralama/tests/uctan-uca/kod-modu.mjs` (uygulama `BASLAT.bat` ile açıkken).
+**Panelin yapamadığı istekler** ("araç kartında kilometre de görünsün" gibi) için **Kod modu** sekmesi: **Otomatik hazırla** dosyaları seçer, değişikliği yazar, geçici kopyada derleyip dener, hata çıkarsa 3 kez kendisi düzeltir; "Uygula" dosyaları yedekleyip değiştirir. Küçük değişikliklerde iyidir; sonucu her zaman okuyun. Denemek için: `node AracKiralama/tests/uctan-uca/kod-modu.mjs` (uygulama `BASLAT.bat` ile açıkken).
 
 ---
 
 ## 13. Asistana yeni bir yetenek eklemek
 
-Asistanın yapabildiği her şey `Servisler/YapayZeka/PanelIslemleri.cs` dosyasındadır. Örneğin "şube sil" eklemek:
+Asistanın yapabildiği her şey `Servisler/YapayZeka/Islemler/` klasöründedir (konularına göre dosyalar; altyapı `PanelIslemleri.cs`). Örneğin "ek hizmeti çoğalt" eklemek:
 
-1. Dosyada en benzer işlemi (`SubeEkle`) kopyalayın, adını `SubeSil` yapın.
-2. Doldurun: `Tur` (modelin yazacağı ad, örn. `"sube_sil"`), `Baslik`, `Aciklama` (modele ne zaman kullanacağını anlatan cümle), `Parametreler` (örn. `ad`), `DogrulaAsync` (şube var mı, aracı var mı?), `UygulaAsync` (sil ve geri almak için eski bilgileri döndür), `GeriAlAsync` (geri ekle).
-3. Dosyanın sonundaki `Hepsi` listesine `new SubeSil(),` ekleyin.
+1. İlgili dosyada (`TanimIslemleri.cs`) en benzer işlemi (`EkstraEkle`) kopyalayın, adını `EkstraCogalt` yapın.
+2. Doldurun: `Tur` (modelin yazacağı ad, örn. `"ekstra_cogalt"`), `Baslik`, `Aciklama` (modele ne zaman kullanacağını anlatan cümle), `Parametreler` (örn. `ad`), `DogrulaAsync` (var mı? adı düzeltmek için `Esle(...)`), `UygulaAsync` (değiştir, geri almak için eski bilgileri döndür; bütün sütunlar için `Anlik.Al`), `GeriAlAsync` (eski haline döndür: `Anlik.Yukle` / `Anlik.Olustur`).
+3. Silme, toplu değişiklik gibi önemli işlerse `Riskli` → `true` (o zaman "hemen uygula" açıkken bile onay ister).
+4. `PanelIslemleri.cs` → `Hepsi` listesine `new EkstraCogalt(),` ekleyin.
 
-Modele anlatım, JSON şeması, ekrandaki kart ve geçmiş kendiliğinden çalışır. Test örneği: `tests/AracKiralama.Tests/YapayZekaTestleri.cs`.
+Modele anlatım, JSON şeması, ekrandaki kart, "hemen uygula" ve geri alma kendiliğinden çalışır. Test örnekleri: `tests/AracKiralama.Tests/YapayZekaIslemTestleri.cs` (her işlem uygulanır ve geri alınır).
+
+**Yeni bir veri sorusu** ("en çok iptal eden müşteriler" gibi): `Servisler/YapayZeka/VeriSorgulari.cs` → `CalistirAsync`'e bir `case` + metodu; `SohbetIslemleri.cs` → `VeriSorgula.Sorgular` listesine adı.
 
 ---
 

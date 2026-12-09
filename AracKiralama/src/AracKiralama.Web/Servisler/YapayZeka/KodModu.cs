@@ -1,7 +1,8 @@
 // ============================================================================
 // KOD MODU (deneysel, sadece Admin): panelden yapılamayan istekler için yapay zekâ
 // projenin KOD DOSYALARINI değiştirir. Güvenlik adımları:
-//   1) Dosya seçimi : model, proje haritasından (her dosyanın başındaki açıklama) en fazla 6 dosya seçer.
+//   1) Dosya seçimi : model, proje haritasından (her dosyanın başındaki açıklama) ve isteğin kelimelerinin
+//                     geçtiği dosyalardan (ARAMA SONUÇLARI) en fazla 8 dosya seçer.
 //   2) Öneri        : model "eski metin → yeni metin" parçaları yazar; "eski" dosyada tam bir kez geçmeli.
 //   3) Dene         : değişiklikler GEÇİCİ BİR KOPYADA uygulanıp derlenir (dotnet build). Gerçek dosyalar değişmez.
 //   4) Uygula       : değişecek dosyalar önce AracKiralama/.yapay-zeka-yedek/<tarih>/ klasörüne yedeklenir,
@@ -37,15 +38,22 @@ public class KodModu
 
     private static readonly string[] Uzantilar = [".cs", ".cshtml", ".js", ".css", ".json"];
     private static readonly string[] Yasaklar = ["bin/", "obj/", "wwwroot/lib/", "Properties/", "anahtarlar/"];
-    private const int DosyaButcesi = 18_000;     // modele gönderilecek dosya içeriği üst sınırı (karakter); bağlam 16 bin token'a sığsın
+    /// <summary>
+    /// Modele gönderilecek dosya içeriği üst sınırı (karakter). Bağlam uzunluğuna göre: 16 bin token'da 18 bin karakter,
+    /// 32 bin token'da ~57 bin karakter (cevaba ve kurallara yer kalsın diye 13 bin token ayrılır; 1 token ≈ 3 karakter).
+    /// </summary>
+    private int DosyaButcesi => Math.Max(18_000, (_baglamUzunlugu - 13_000) * 3);
+    private readonly int _baglamUzunlugu;
 
     private readonly VeriTabani _vt;
     private readonly YapayZekaServisi _yapayZeka;
     private readonly IHostApplicationLifetime _omur;
     private readonly ILogger<KodModu> _log;
 
-    public KodModu(VeriTabani vt, YapayZekaServisi yapayZeka, IWebHostEnvironment ortam, IHostApplicationLifetime omur, ILogger<KodModu> log)
+    public KodModu(VeriTabani vt, YapayZekaServisi yapayZeka, IWebHostEnvironment ortam, IHostApplicationLifetime omur, ILogger<KodModu> log,
+        Microsoft.Extensions.Options.IOptions<YapayZekaAyarlari>? ayarlar = null)
     {
+        _baglamUzunlugu = ayarlar?.Value.BaglamUzunlugu ?? 16384;
         _vt = vt;
         _yapayZeka = yapayZeka;
         _omur = omur;
@@ -65,7 +73,10 @@ public class KodModu
     public (bool Acik, string? Neden) AcikMi(ClaimsPrincipal kullanici)
     {
         if (!kullanici.IsInRole(Roller.Admin)) return (false, "Kod modu sadece Admin hesabıyla kullanılabilir.");
-        if (!File.Exists(Path.Combine(ProjeKlasoru, "AracKiralama.Web.csproj"))) return (false, "Uygulama kaynak koddan çalışmıyor (canlı sitede kod modu kapalıdır).");
+        if (!File.Exists(Path.Combine(ProjeKlasoru, "AracKiralama.Web.csproj")))
+            return (false, "Bu kopya hazır derlenmiş halinden çalışıyor; kod modu sadece kaynak koddan açılınca çalışır. Önce bu pencereyi ve Rota'yı kapatın, sonra: "
+                + "USB ile kurulduysa Rota klasöründeki ROTA-KOD-MODU.bat (değişiklik kurulumdaki kaynak kopyasına yazılır); projenin kendisini "
+                + "değiştirmek için proje klasöründeki yapay-zeka\\BASLAT.bat (değişiklik projeye yazılır, sonra canlıya gönderilebilir). Canlı sitede kod modu kapalıdır.");
         return (true, null);
     }
 
@@ -115,7 +126,8 @@ public class KodModu
         var harita = ProjeHaritasi();
         var sistem = new StringBuilder("""
             Sen bir ASP.NET Core MVC (C#) projesinde değişiklik yapacak yardımcının ilk adımısın.
-            Kullanıcının isteğini yapmak için hangi dosyaların okunup değiştirilmesi gerektiğini PROJE HARİTASI'ndan seç (en fazla 6, en önemlisi önce).
+            Kullanıcının isteğini yapmak için hangi dosyaların okunup değiştirilmesi gerektiğini PROJE HARİTASI'ndan seç (en fazla 8, en önemlisi önce;
+            değişecek dosyalar + değişikliği doğru yazmak için okunması gereken model / servis dosyası).
             Proje Türkçe adlandırılmıştır: Controllers (sayfa adresleri), Views (sayfaların HTML'i, .cshtml), Modeller (veritabanı tabloları),
             Servisler (iş kuralları), FormModelleri (formlar ve sayfa modelleri), wwwroot/css/vitrin.css (müşteri sitesinin görünümü ve efektleri), wwwroot/css/stil.css (ortak görünüm ve yönetim paneli), wwwroot/js (tarayıcı kodu).
             ÖNEMLİ: Views/ ve Controllers/ = MÜŞTERİNİN gördüğü site. Areas/Yonetim/ = YÖNETİM PANELİ.
@@ -126,6 +138,13 @@ public class KodModu
             PROJE HARİTASI (dosya — açıklama):
             """);
         foreach (var (yol, aciklama) in harita) sistem.AppendLine($"{yol} — {aciklama}");
+        var arama = Ara(istek, harita.Select(h => h.Yol));
+        if (arama.Count > 0)
+        {
+            sistem.AppendLine();
+            sistem.AppendLine("ARAMA SONUÇLARI (isteğin kelimelerinin en çok geçtiği dosyalar; ipucudur, doğru dosyayı sen seç):");
+            foreach (var (yol, kelimeler) in arama) sistem.AppendLine($"{yol} — {string.Join(", ", kelimeler)}");
+        }
 
         var sema = new JsonObject
         {
@@ -135,7 +154,7 @@ public class KodModu
                 ["anladigim"] = new JsonObject { ["type"] = "string" },
                 ["dosyalar"] = new JsonObject
                 {
-                    ["type"] = "array", ["minItems"] = 1, ["maxItems"] = 6,
+                    ["type"] = "array", ["minItems"] = 1, ["maxItems"] = 8,
                     ["items"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(harita.Select(h => (JsonNode)h.Yol).ToArray()) },
                 },
             },
@@ -146,6 +165,27 @@ public class KodModu
         var json = YapayZekaServisi.JsonOku(cevap.Icerik);
         var dosyalar = (json["dosyalar"] as JsonArray ?? new()).Select(d => d?.ToString() ?? "").Where(Izinli).Distinct().ToList();
         return (json["anladigim"]?.ToString(), dosyalar, cevap.Sure);
+    }
+
+    /// <summary>
+    /// İsteğin kelimelerini (örn. "kilometre", "plaka", "kart") dosyaların içinde arar; en çok geçen 10 dosyayı ve
+    /// bulunan kelimeleri döndürür. Model proje haritasında açıklamadan anlayamadığı dosyaları da böylece bulur.
+    /// </summary>
+    private List<(string Yol, List<string> Kelimeler)> Ara(string istek, IEnumerable<string> yollar)
+    {
+        var kelimeler = PanelIslemi.Sade(istek).Split([' ', ',', '.', '"', '\'', '?', '!', '(', ')'],StringSplitOptions.RemoveEmptyEntries)
+            .Where(k => k.Length >= 4).Select(k => k.Length > 6 ? k[..6] : k).Distinct().Take(12).ToList();
+        if (kelimeler.Count == 0) return new();
+        var sonuc = new List<(string, List<string>, int)>();
+        foreach (var yol in yollar)
+        {
+            string icerik;
+            try { icerik = PanelIslemi.Sade(File.ReadAllText(Path.Combine(ProjeKlasoru, yol))); } catch { continue; }
+            var bulunan = kelimeler.Where(k => icerik.Contains(k)).ToList();
+            if (bulunan.Count == 0) continue;
+            sonuc.Add((yol, bulunan, bulunan.Sum(k => Math.Min(20, Say(icerik, k)))));
+        }
+        return sonuc.OrderByDescending(x => x.Item2.Count).ThenByDescending(x => x.Item3).Take(10).Select(x => (x.Item1, x.Item2)).ToList();
     }
 
     // ===================== 2) DEĞİŞİKLİK ÖNERİSİ =====================
@@ -168,7 +208,12 @@ public class KodModu
             - Bütün yeni adlar Türkçe olsun (sınıf, metot, değişken, CSS sınıfı). Her değişikliğin üstüne kısa Türkçe açıklama yorumu ekle
               (C#: //, .cshtml: @* *@, CSS: /* */).
             - View'lara <script> ya da onclick yazma (güvenlik kuralı). Sayfadaki yazılar mümkünse @Icerik.Metin("...") ile gelir.
-            - Veritabanı: migration yok. Bir modele özellik eklersen yerel veritabanı örnek verilerle yeniden oluşturulur; bunu "anladigim"da söyle.
+            - Razor'da sayı / para / tarih biçimi: @Bicim.Sayi(a.Kilometre), @Bicim.Para(a.GunlukFiyat), @Bicim.Tarih(t) ya da @a.Kilometre.ToString("N0").
+              "@a.Kilometre:N0" YANLIŞTIR (Razor ":N0"ı düz yazı olarak basar).
+            - Veritabanı: Modeller'deki sınıflar tablolardır. Bir modele YENİ özellik (alan) ya da Modeller'e yeni sınıf (tablo) eklemek serbesttir:
+              uygulama açılırken veritabanına yeni kolon / tablo eklenir, kayıtlı veriler KORUNUR. Yeni tablo için Veri/VeriTabani.cs'e DbSet de ekle.
+              Yeni alan ya boş geçilebilir olsun (string?, int?) ya da varsayılan değer alsın (= "", = 0, = false).
+              Var olan bir alanı SİLME, adını ya da türünü DEĞİŞTİRME (kayıtlı veri bozulur; sistem bunu reddeder).
             - En küçük değişikliği yap; istenmeyen hiçbir şeyi değiştirme.
             - Sınıfların özellik adlarını uydurma: aşağıdaki VERİ MODELİ'nde yazanları aynen kullan.
             - "anladigim": ne yapacağını 1-3 cümleyle Türkçe anlat.
@@ -235,7 +280,7 @@ public class KodModu
             ["additionalProperties"] = false,
         };
 
-        var cevap = await _yapayZeka.SorAsync(sistem.ToString(), mesajlar, sema, 6000, iptal);
+        var cevap = await _yapayZeka.SorAsync(sistem.ToString(), mesajlar, sema, 9000, iptal);
         var json = YapayZekaServisi.JsonOku(cevap.Icerik);
         var degisiklikler = new List<KodDegisikligi>();
         foreach (var d in (json["degisiklikler"] as JsonArray ?? new()).OfType<JsonObject>())
@@ -318,6 +363,41 @@ public class KodModu
             if (adet == 0) d.Hata = "\"Eski\" metin dosyada bulunamadı (model dosyayı yanlış hatırlamış olabilir).";
             else if (adet > 1) d.Hata = $"\"Eski\" metin dosyada {adet} kez geçiyor; hangisi olduğu belli değil.";
         }
+        // Derlemenin yakalayamadığı Razor hatası: "@a.Kilometre:N0" sayfaya ":N0" diye düz yazı basar
+        foreach (var d in degisiklikler.Where(d => d.Hata == null && d.Dosya.EndsWith(".cshtml")))
+        {
+            var yanlis = System.Text.RegularExpressions.Regex.Match(d.Yeni, @"@[A-Za-z_][\w.?!]*:[A-Za-z]\d");
+            if (yanlis.Success)
+                d.Hata = $"\"{yanlis.Value}…\" Razor'da biçim olarak çalışmaz, sayfaya düz yazı basar. @Bicim.Sayi(...) ya da @(x.ToString(\"N0\")) kullanın.";
+        }
+        // Veritabanı tabloları: sadece yeni alan eklenebilir (ModelAlaniHatasi)
+        foreach (var d in degisiklikler.Where(d => d.Hata == null && !d.YeniDosya && d.Dosya.StartsWith("Modeller/") && d.Dosya.EndsWith(".cs")))
+            d.Hata = ModelAlaniHatasi(d.Eski, d.Yeni);
+    }
+
+    /// <summary>
+    /// Veritabanı tabloları (Modeller/*.cs) için koruma: sadece YENİ alan eklenebilir. Var olan bir alanı silmek, adını ya da türünü
+    /// değiştirmek kayıtlı verileri kopuk bırakır (açılıştaki SemaGuncelleyici sadece ekler, hiçbir şeyi silmez / değiştirmez).
+    /// Hata, modele "düzelt" turunda gösterilir; böyle bir değişiklik gerekiyorsa geliştirici elle yapar (GELISTIRICI-REHBERI.md).
+    /// </summary>
+    public static string? ModelAlaniHatasi(string eski, string yeni)
+    {
+        var eskiler = Alanlar(eski);
+        var yeniler = Alanlar(yeni);
+        foreach (var (ad, tur) in eskiler)
+        {
+            if (!yeniler.TryGetValue(ad, out var yeniTur))
+                return $"\"{ad}\" alanı siliniyor ya da adı değişiyor. Kod modu veritabanı tablolarında sadece YENİ alan ekleyebilir; var olan alanı silmek / yeniden adlandırmak kayıtlı verileri bozar.";
+            if (yeniTur != tur)
+                return $"\"{ad}\" alanının türü değişiyor ({tur} → {yeniTur}). Kod modu var olan alanların türünü değiştiremez; kayıtlı veriler bozulur. Bunun yerine yeni bir alan ekleyin.";
+        }
+        return null;
+
+        // "public decimal GunlukFiyat { get; set; }" → ["GunlukFiyat"] = "decimal"
+        static Dictionary<string, string> Alanlar(string metin) => System.Text.RegularExpressions.Regex
+            .Matches(metin, @"public\s+(?:required\s+|virtual\s+|override\s+)*([\w<>\[\]?,.\s]+?)\s+(\w+)\s*\{\s*get\s*;")
+            .GroupBy(m => m.Groups[2].Value)
+            .ToDictionary(g => g.Key, g => System.Text.RegularExpressions.Regex.Replace(g.First().Groups[1].Value, @"\s+", ""));
     }
 
     /// <summary>Satır sonlarını tek biçime getirir (Windows \r\n / Linux \n farkı eşleşmeyi bozmasın).</summary>

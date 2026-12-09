@@ -28,3 +28,6 @@ yapay-zeka/araclar/
 .yapay-zeka-yedek/
 *.isaret
 *.db.yedek-*
+
+# Tez çıktıları (tez-olustur.ps1 üretir)
+docs/tez/cikti/

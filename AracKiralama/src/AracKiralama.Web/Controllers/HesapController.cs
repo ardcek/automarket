@@ -66,7 +66,10 @@ public class HesapController : TemelController
         {
             // Olmayan hesapta da aynı süre harcansın: cevap süresinden "bu e-posta kayıtlı mı" anlaşılmasın
             _kullanicilar.PasswordHasher.VerifyHashedPassword(new Kullanici(), BosHash, form.Sifre);
-            ModelState.AddModelError("", yanlis);
+            // USB kurulumunda gizlenecek bir şey yok: hesabın bu kurulumda olmadığını açıkça söyle
+            ModelState.AddModelError("", YerelKurulum.Mi
+                ? $"\"{form.Eposta}\" bu bilgisayardaki kurulumda kayıtlı değil. Bu kurulum örnek verilerle gelir; aşağıdaki hesaplardan biriyle girin (şifre: Rota123!)."
+                : yanlis);
             return View(form);
         }
         if (kullanici.Dondurulmus)   // Yönetim → Müşteriler → kişi → "Hesabı dondur". Şifreyi bilmeyen bunu öğrenemez.

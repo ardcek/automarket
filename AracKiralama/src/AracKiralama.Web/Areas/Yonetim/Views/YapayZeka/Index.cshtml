@@ -1,6 +1,7 @@
 @* YAPAY ZEKÂ ASİSTANI (YapayZekaController.Index, model: YapayZekaSayfasi)
    Üstte motorun durumu, ortada iki sekme:
-     • Panel modu : istek → yapay zekâ işlem kartları önerir → kontrol / önizle → uygula (geri alınabilir)
+     • Panel modu : sohbet. İstek → yapay zekâ (gerekirse veriye bakıp) işlem kartları önerir → hatasız ve risksizse
+                    hemen uygulanır, değilse kontrol / önizle → uygula. Her değişiklik geri alınabilir.
      • Kod modu   : istek → dosya seçimi → değişiklik önerisi → geçici kopyada derle → uygula (yedekli)
    Altta geçmiş. Bütün davranış wwwroot/js/yapay-zeka.js dosyasında. *@
 @model YapayZekaSayfasi
@@ -9,13 +10,15 @@
     string[] ornekler =
     [
         "Meslek gruplarına göre indirim yap, filtrede de indirimli araçlar görünsün",
-        "Araçlara klima bilgisi ekle, bütün araçlarda olsun, filtrede seçilebilsin",
+        "Bu ay ciro ne kadar, en çok kazandıran 3 araç hangisi?",
+        "Bekleyen rezervasyon talepleri neler?",
         "SUV kategorisindeki araçların fiyatını %10 artır",
+        "Araçlara bagaj hacmi bilgisi ekle, filtrede seçilebilsin",
         "Ana sayfadaki büyük başlık \"Yolculuk burada başlar\" olsun",
         "Butonların rengi turuncu olsun",
-        "Siteye Sıkça Sorulan Sorular sayfası ekle, üst menüde görünsün",
+        "Yarın İstanbul'da hangi araçlar boş?",
+        "SSS sayfasına \"Depozito ne zaman iade edilir?\" sorusunu ekle",
         "Hafta sonu 3 gün ve üzeri kiralamalara %8 indirim yap",
-        "Kaç tane kampanya var?",
     ];
     string[] kodOrnekleri =
     [
@@ -28,7 +31,7 @@
 <div class="sayfa-baslik">
     <div>
         <h1><i class="bi bi-stars me-2 metin-ana"></i>Yapay Zekâ Asistanı</h1>
-        <div class="alt-yazi">İnternetsiz çalışır: model bu bilgisayarda. Ne istediğini yaz, o değişiklikleri hazırlasın; sen onayla.</div>
+        <div class="alt-yazi">İnternetsiz çalışır: model bu bilgisayarda. Ne istediğini yaz ya da sor; panelde ne yapılabiliyorsa o yapar, verilere bakıp cevap verir.</div>
     </div>
 </div>
 
@@ -38,7 +41,7 @@
         <span class="yz-isik" data-durum="@Model.Durum"></span>
         <div class="flex-grow-1 min-w-0">
             <div class="fw-semibold" id="yz-durum-yazi">@Model.Mesaj</div>
-            <div class="small text-muted"><span id="yz-model">@(Model.ModelAdi ?? "model yok")</span> · <span id="yz-motor"></span> · Bu bilgisayarın belleği: @Model.RamGb GB</div>
+            <div class="small text-muted"><span id="yz-model">@(Model.ModelAdi ?? "model yok")</span> · <span id="yz-motor"></span> · Bu bilgisayar: @Model.RamGb GB bellek@(Model.EkranKartiGb > 0 ? $" + {Model.EkranKartiGb} GB ekran kartı" : "")</div>
         </div>
         @if (Model.Modeller.Count > 0)
         {
@@ -59,10 +62,10 @@
         <div class="small">
             <b>Bu bilgisayarda yapay zekâ kurulu değil.</b> Canlı sitede (Render) bu bölüm çalışmaz; laboratuvar / ev bilgisayarı içindir.
             <ol class="mb-0 mt-1 ps-3">
-                <li>İnternetli bir bilgisayarda <code>AracKiralama\yapay-zeka\HAZIRLA.ps1</code> dosyasını çalıştır (motor + modeller ≈ 9 GB iner).</li>
-                <li>Projeyi USB ile laboratuvara götür, <code>BASLAT.bat</code>'a çift tıkla.</li>
+                <li>Rota USB'sini takıp <code>ROTA-KUR.bat</code>'a çift tıkla: site ve yapay zekâ birlikte kurulur (internet gerekmez).</li>
+                <li>USB'yi hazırlamak (bir kez, internetli bilgisayarda): <code>AracKiralama\yapay-zeka\HAZIRLA.bat</code>, sonra <code>AracKiralama\usb\USB-HAZIRLA.bat</code>.</li>
             </ol>
-            Ayrıntılar: <code>AracKiralama/yapay-zeka/BENI-OKU.md</code>
+            Kurulum modeli hâlâ kopyalıyorsa bu sayfa, kopyalama bitince kendiliğinden hazır olur. Ayrıntılar: <code>AracKiralama/usb/OKU-BENI.txt</code>
         </div>
     </div>
 }
@@ -76,41 +79,42 @@
 </ul>
 
 <div class="tab-content">
-    @* ================================ PANEL MODU ================================ *@
+    @* ================================ PANEL MODU (sohbet) ================================ *@
     <div class="tab-pane fade show active" id="yz-panel">
         <div class="card mb-3">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <span class="fw-semibold"><i class="bi bi-chat-dots me-1"></i>Sohbet</span>
+                <div class="form-check form-switch ms-auto mb-0" title="Kapalıysa her değişiklik için önce kartları gösterir, sen Uygula dersin.">
+                    <input class="form-check-input" type="checkbox" id="yz-hemen" checked>
+                    <label class="form-check-label small" for="yz-hemen">Hatasızsa hemen uygula <span class="text-muted">(silme, toplu fiyat, rezervasyon ve kullanıcı işlemleri yine sorulur)</span></label>
+                </div>
+                <button type="button" class="btn btn-sm btn-sade" id="yz-yeni-sohbet"><i class="bi bi-plus-lg me-1"></i>Yeni sohbet</button>
+            </div>
             <div class="card-body">
-                <label for="yz-istek" class="form-label fw-semibold">Ne yapmak istiyorsun?</label>
-                <textarea id="yz-istek" class="form-control" rows="3" maxlength="2000" placeholder="örn. Meslek gruplarına göre indirim yap, filtrede de indirimli araçlar görünsün"></textarea>
-                <div class="d-flex flex-wrap gap-2 mt-2">
-                    @foreach (var ornek in ornekler) { <button type="button" class="btn btn-sm btn-sade yz-ornek" data-hedef="#yz-istek">@ornek</button> }
+                @* Sohbet: yapay-zeka.js doldurur (sekme kapanana kadar tarayıcıda saklanır) *@
+                <div id="yz-sohbet" class="yz-sohbet mb-3" aria-live="polite"></div>
+                <div id="yz-bos" class="text-muted small mb-3">
+                    <i class="bi bi-stars me-1 metin-ana"></i>Merhaba! Panelde ne yapmak istediğini yaz ya da bir şey sor. Araç, kampanya, sayfa, yazı, ayar, rezervasyon, kullanıcı… hepsini yönetebilirim; ciro ve rezervasyon gibi sorulara gerçek verilerden cevap veririm.
+                    Önceki mesajları hatırlarım: "bunu %20 yap" diyebilirsin.
                 </div>
-                <div class="d-flex align-items-center gap-2 mt-3">
-                    <button type="button" class="btn btn-primary" id="yz-gonder"><i class="bi bi-send me-1"></i>Gönder</button>
-                    <button type="button" class="btn btn-sade d-none" id="yz-iptal"><i class="bi bi-x-lg me-1"></i>İptal</button>
-                    <span class="small text-muted" id="yz-sayac"></span>
+                <div class="yz-giris">
+                    <label for="yz-istek" class="visually-hidden">Ne yapmak istiyorsun?</label>
+                    <textarea id="yz-istek" class="form-control" rows="2" maxlength="2000" placeholder="Ne yapmak istiyorsun? (Enter = gönder, Shift+Enter = yeni satır)"></textarea>
+                    <div class="d-flex align-items-center gap-2 mt-2">
+                        <button type="button" class="btn btn-primary" id="yz-gonder"><i class="bi bi-send me-1"></i>Gönder</button>
+                        <button type="button" class="btn btn-sade d-none" id="yz-iptal"><i class="bi bi-x-lg me-1"></i>İptal</button>
+                        <span class="small text-muted" id="yz-sayac"></span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2" id="yz-ornekler">
+                        @foreach (var ornek in ornekler) { <button type="button" class="btn btn-sm btn-sade yz-ornek" data-hedef="#yz-istek">@ornek</button> }
+                    </div>
                 </div>
-                <div class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i>Yapay zekâ hiçbir şeyi kendiliğinden değiştirmez: önce yapacaklarını kart kart gösterir, sen "Uygula" dersen yapılır. Her değişiklik aşağıdaki geçmişten geri alınabilir.</div>
             </div>
         </div>
-
-        @* Sonuç: yapay-zeka.js doldurur *@
-        <div id="yz-sonuc" class="d-none">
-            <div class="alert alert-primary small" id="yz-anladigim"></div>
-            <div id="yz-kartlar" class="d-grid gap-2 mb-3"></div>
-            <div class="d-flex flex-wrap gap-2 mb-3" id="yz-butonlar">
-                <button type="button" class="btn btn-primary" id="yz-uygula"><i class="bi bi-check2-circle me-1"></i>Seçilenleri uygula</button>
-                <button type="button" class="btn btn-sade" id="yz-kontrol"><i class="bi bi-arrow-repeat me-1"></i>Düzenlediklerimi kontrol et</button>
-                <button type="button" class="btn btn-sade d-none" id="yz-onizle"><i class="bi bi-eye me-1"></i>Önizle</button>
-                <button type="button" class="btn btn-sade d-none" id="yz-koda-gec"><i class="bi bi-code-slash me-1"></i>Kod modunda dene</button>
-                <button type="button" class="btn btn-sade text-danger" id="yz-vazgec">Vazgeç</button>
-            </div>
-            <div class="card mb-3 d-none" id="yz-onizleme-karti">
-                <div class="card-header d-flex justify-content-between"><span>Önizleme (gerçek site değişmedi)</span><button type="button" class="btn-close" id="yz-onizleme-kapat" aria-label="Kapat"></button></div>
-                <iframe id="yz-onizleme" class="yz-onizleme" title="Önizleme"></iframe>
-            </div>
+        <div class="card mb-3 d-none" id="yz-onizleme-karti">
+            <div class="card-header d-flex justify-content-between"><span>Önizleme (gerçek site değişmedi)</span><button type="button" class="btn-close" id="yz-onizleme-kapat" aria-label="Kapat"></button></div>
+            <iframe id="yz-onizleme" class="yz-onizleme" title="Önizleme"></iframe>
         </div>
-        <div id="yz-bitti" class="alert alert-success d-none"></div>
     </div>
 
     @* ================================ KOD MODU ================================ *@
@@ -133,10 +137,13 @@
                     <div class="d-flex flex-wrap gap-2 mt-2">
                         @foreach (var ornek in kodOrnekleri) { <button type="button" class="btn btn-sm btn-sade yz-ornek" data-hedef="#yz-kod-istek">@ornek</button> }
                     </div>
-                    <div class="d-flex align-items-center gap-2 mt-3">
-                        <button type="button" class="btn btn-primary" id="yz-kod-dosya-sec"><i class="bi bi-search me-1"></i>1) Dosyaları bul</button>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                        <button type="button" class="btn btn-primary" id="yz-kod-otomatik" title="Dosyaları bulur, değişikliği yazar, geçici kopyada derler; hata çıkarsa 3 kez kendisi düzeltir. Uygulamadan önce farkı sen onaylarsın."><i class="bi bi-lightning-charge me-1"></i>Otomatik hazırla</button>
+                        <span class="small text-muted">ya da adım adım:</span>
+                        <button type="button" class="btn btn-sade" id="yz-kod-dosya-sec"><i class="bi bi-search me-1"></i>1) Dosyaları bul</button>
                         <span class="small text-muted" id="yz-kod-sayac"></span>
                     </div>
+                    <div class="small fw-semibold mt-2" id="yz-kod-adim" aria-live="polite"></div>
                 </div>
             </div>
 
@@ -208,10 +215,10 @@
 <div class="card mt-3">
     <div class="card-header"><i class="bi bi-question-circle me-1"></i>Nasıl çalışır?</div>
     <div class="card-body small d-grid gap-1">
-        <div><b>Panel modu:</b> Yapay zekâ kod yazmaz; isteğini panelin yapabildiği işlemlere çevirir (kampanya ekle, yazı değiştir, filtre ekle, fiyat değiştir…). Kartlardaki değerleri değiştirebilir, istemediğin kartın işaretini kaldırabilirsin.</div>
+        <div><b>Panel modu:</b> Yapay zekâ kod yazmaz; isteğini panelin yapabildiği 50'den fazla işleme çevirir (araç, kampanya, sayfa, yazı, ayar, filtre, şube, rezervasyon onayı, kara liste…). Sorularına veritabanına bakarak cevap verir. Hatasız ve risksiz değişiklikler hemen uygulanır; silme, toplu fiyat, rezervasyon ve kullanıcı işlemlerinde kartları gösterip onayını bekler. Kartlardaki değerleri değiştirebilir, istemediğin kartın işaretini kaldırabilirsin.</div>
         <div><b>Kod modu:</b> Panelin yapamadığı istekler içindir. Yapay zekâ dosyaları seçer, değişikliği yazar, geçici bir kopyada derleyip dener. Uygulayınca uygulama yeniden başlar.</div>
-        <div><b>İpuçları:</b> Kısa ve net yaz ("SUV'lara %10 indirim"). Sonucu sitede kontrol et. Yanlışsa geçmişten geri al ve isteği daha açık yaz.</div>
-        <div><b>Hız:</b> Ekran kartı olmayan bilgisayarda bir cevap 20 saniye – 2 dakika sürebilir. Durum çubuğundan küçük modeli seçmek hızlandırır.</div>
+        <div><b>İpuçları:</b> Kısa ve net yaz ("SUV'lara %10 indirim"). Devamını aynı sohbette iste ("bunu %15 yap"). Yanlışsa cevabın altındaki "Geri al"a bas ya da aşağıdaki geçmişten geri al. Konu değişince "Yeni sohbet".</div>
+        <div><b>Hız:</b> Sayfa açılınca model belleğe yüklenir ve kurallar önceden okunur; ilk cevap biraz uzun, sonrakiler hızlıdır. Ekran kartı olmayan bilgisayarda bir cevap 20 saniye – 2 dakika sürebilir; durum çubuğundan küçük modeli seçmek hızlandırır.</div>
         <div class="text-muted"><i class="bi bi-mortarboard me-1"></i>Sınavda ya da değerlendirmede kullanmadan önce hocanıza sorun.</div>
     </div>
 </div>

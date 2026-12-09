@@ -22,7 +22,7 @@ let anahtar;
 async function girisYap() {
     cerezler.clear();
     let html = await (await istek("/Hesap/Giris")).text();
-    await istek("/Hesap/Giris", { method: "POST", body: new URLSearchParams({ Eposta: "admin@rota.com", Sifre: "Rota123!", __RequestVerificationToken: anahtarAl(html) }) });
+    await istek("/Hesap/Giris", { method: "POST", body: new URLSearchParams({ Eposta: process.env.EPOSTA ?? "superadmin@rota.com", Sifre: "Rota123!", __RequestVerificationToken: anahtarAl(html) }) });
     html = await (await istek("/Yonetim/YapayZeka")).text();
     anahtar = anahtarAl(html);
 }

@@ -39,15 +39,21 @@
                 <div class="form-check mb-4"><input asp-for="BeniHatirla" class="form-check-input" /><label asp-for="BeniHatirla" class="form-check-label"></label></div>
                 <button class="btn btn-primary btn-lg w-100">@Icerik.Metin("hesap.giris-baslik") <i class="bi bi-arrow-right ms-1"></i></button>
             </form>
-            @if (Icerik.Ayarlar.DemoHesaplariGoster)
+            @if (Icerik.Ayarlar.DemoHesaplariGoster || YerelKurulum.Mi)
             {
+                @* USB kurulumunda (YerelKurulum) sadece örnek hesaplar vardır: tıklayınca e-posta ve şifre dolar.
+                   Süper Admin bilerek listelenmez (varlığı görünmesin); e-postası elle yazılınca giriş yapılır. *@
+                var sifre = YerelKurulum.Mi ? "Rota123!" : null;
                 <div class="kart-sade p-3 mt-4 small">
-                    <b><i class="bi bi-info-circle me-1"></i>Demo hesaplar (şifre: Rota123!)</b>
+                    <b><i class="bi bi-info-circle me-1"></i>@(YerelKurulum.Mi ? "Bu bilgisayardaki kurulumun hesapları (şifre: Rota123!)" : "Demo hesaplar (şifre: Rota123!)")</b>
+                    @if (YerelKurulum.Mi)
+                    {
+                        <div class="text-muted mt-1">Bu kurulum örnek verilerle gelir; canlı sitedeki hesaplarınız burada yok. Birine tıklayıp "Giriş yap"a basın.</div>
+                    }
                     <div class="d-grid gap-1 mt-2">
-                        <button type="button" class="btn btn-sm btn-sade text-start" data-demo="superadmin@rota.com"><b>Süper Admin</b> · superadmin@rota.com</button>
-                        <button type="button" class="btn btn-sm btn-sade text-start" data-demo="admin@rota.com"><b>Admin</b> · admin@rota.com</button>
-                        <button type="button" class="btn btn-sm btn-sade text-start" data-demo="personel@rota.com"><b>Personel</b> · personel@rota.com</button>
-                        <button type="button" class="btn btn-sm btn-sade text-start" data-demo="musteri@rota.com"><b>Müşteri</b> · musteri@rota.com</button>
+                        <button type="button" class="btn btn-sm btn-sade text-start" data-demo="admin@rota.com" data-demo-sifre="@sifre"><b>Admin</b> · admin@rota.com</button>
+                        <button type="button" class="btn btn-sm btn-sade text-start" data-demo="personel@rota.com" data-demo-sifre="@sifre"><b>Personel</b> · personel@rota.com</button>
+                        <button type="button" class="btn btn-sm btn-sade text-start" data-demo="musteri@rota.com" data-demo-sifre="@sifre"><b>Müşteri</b> · musteri@rota.com</button>
                     </div>
                 </div>
             }

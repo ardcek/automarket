@@ -38,8 +38,8 @@ SON DURUM (kısaca)
           (Masaüstüne değil: OneDrive buluta yüklemeye çalışır).
        c) Wi-Fi'ı kapat, C:\Rota\BASLAT.bat'a çift tıkla. İlk açılış 1-2 dk sürer;
           tarayıcı açılınca admin@rota.com / Rota123! ile gir ve bir istek dene.
-       Ayrıntılı anlatım: zip'teki KURULUM-OKU.txt ve AracKiralama\yapay-zeka\BENI-OKU.md
-       Sonraki haftalar için yeni paket: AracKiralama\yapay-zeka\PAKETLE.bat -Ad Rota-Hafta5
+       Ayrıntılı anlatım: USB'deki OKU-BENI.txt ve AracKiralama\yapay-zeka\BENI-OKU.md
+       Sonraki haftalar için yeni USB paketi: AracKiralama\usb\USB-HAZIRLA.bat (labda: USB'deki ROTA-KUR.bat)
 
 [ ] 4. Hocaya sor: Yapay zekâ asistanını sınavda / değerlendirmede kullanmak serbest mi?
        Sormadan sınavda kullanmayın.

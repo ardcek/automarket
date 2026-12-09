@@ -6,6 +6,16 @@ using Microsoft.EntityFrameworkCore;
 namespace AracKiralama.Yardimcilar;
 
 /// <summary>
+/// USB ile bir bilgisayara kurulmuş kopya mı? (C:\Rota\ROTA.bat ve ROTA-KOD-MODU.bat, ROTA_YEREL=1 verir.)
+/// Öyleyse: giriş sayfasında örnek hesaplar tek tıkla görünür (bu kurulumda sadece onlar var) ve çerez adları
+/// geliştirme kopyasınınkinden ayrıdır (ikisi aynı adreste, localhost:5046'da çalışsa da birbirinin oturumunu bozmaz).
+/// </summary>
+public static class YerelKurulum
+{
+    public static bool Mi => Environment.GetEnvironmentVariable("ROTA_YEREL") == "1";
+}
+
+/// <summary>
 /// Rol adları. Kullanım: [Authorize(Roles = Roller.Admin)]
 ///   SuperAdmin : her şey. Yapay Zekâ Asistanı, Site Düzenleyici, Filtreler ve Özellikler, Kampanyalar,
 ///                Ayarlar, Yazılar, Sayfalar, Görseller SADECE onda.

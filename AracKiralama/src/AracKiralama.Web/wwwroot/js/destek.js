@@ -24,6 +24,8 @@
     const oge = (etiket, sinif, yazi) => { const e = document.createElement(etiket); if (sinif) e.className = sinif; if (yazi != null) e.textContent = yazi; return e; };
     const uyar = m => { uyari.textContent = m; uyari.hidden = !m; if (m) setTimeout(() => uyari.hidden = true, 6000); };
     const durumAdi = { bekliyor: "Bekliyor", canli: "Görüşülüyor", asistan: "Asistanla", kapali: "Kapandı" };
+    // Bekleme süresi (dakika) okunur yazılsın: 45 dk · 3 sa · 6 gün
+    const sureYazisi = dk => dk < 60 ? `${dk} dk` : dk < 1440 ? `${Math.floor(dk / 60)} sa` : `${Math.floor(dk / 1440)} gün`;
 
     // ---------------------------------------------------------------- gelen kutusu
     async function engellileriCiz() {
@@ -63,7 +65,7 @@
                 const ust = oge("span", "ust"); ust.append(oge("b", "", g.ad)); if (g.uye) { const u = oge("i", "bi bi-patch-check-fill"); u.title = "Üye"; ust.append(u); } ust.append(oge("time", "", g.tarih));
                 o.append(ust, oge("span", "son", g.son || g.konu || ""));
                 const alt = oge("span", "alt");
-                alt.append(oge("span", "etiket " + g.durum, g.durum === "bekliyor" ? (g.bekleme ? `${g.bekleme} dk bekliyor` : "Yeni · bekliyor") : g.durum === "canli" ? (g.benim ? "Sizde" : g.temsilci || "Görüşülüyor") : durumAdi[g.durum]));
+                alt.append(oge("span", "etiket " + g.durum, g.durum === "bekliyor" ? (g.bekleme ? `${sureYazisi(g.bekleme)} bekliyor` : "Yeni · bekliyor") : g.durum === "canli" ? (g.benim ? "Sizde" : g.temsilci || "Görüşülüyor") : durumAdi[g.durum]));
                 if (g.puan) alt.append(oge("span", "yildiz", "★ " + g.puan));
                 o.append(alt); b.append(o);
                 if (g.okunmamis) b.append(oge("span", "badge rounded-pill text-bg-danger", g.okunmamis));
