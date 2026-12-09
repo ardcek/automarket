@@ -34,7 +34,7 @@ const kodla = encodeURIComponent;
 
 // ---------------- 1) Admin: "Meslek" bilgisi ve iki kampanya ----------------
 const admin = oturum();
-const giris = await admin.gonder("/Hesap/Giris", { Eposta: "admin@rota.com", Sifre: "Rota123!" });
+const giris = await admin.gonder("/Hesap/Giris", { Eposta: process.env.EPOSTA ?? "superadmin@rota.com", Sifre: "Rota123!" });
 kontrol("Admin girişi", giris.status === 302 && giris.headers.get("location")?.includes("/Yonetim"));
 
 const panel = await admin.sayfa("/Yonetim");

@@ -240,4 +240,29 @@ public class YapayZekaTestleri : IDisposable
         Assert.Contains("klasör yok", degisiklikler[5].Hata);
         Assert.Null(degisiklikler[6].Hata);
     }
+
+    [Fact]
+    public void Razor_bicim_hatasi_derlemeden_once_yakalanir()
+    {
+        var (kod, _) = KodModuOlustur();
+        var degisiklikler = new List<KodDegisikligi>
+        {
+            new() { Dosya = "Views/Kart.cshtml", Eski = "<span>Tek</span>", Yeni = "<span>@a.Kilometre:N0 km</span>" },          // sayfaya ":N0" basar
+            new() { Dosya = "Views/Yeni.cshtml", Yeni = "<p>@Bicim.Sayi(a.Kilometre) km · @a.Plaka: plaka</p>", YeniDosya = true },  // doğru
+        };
+        kod.Denetle(degisiklikler);
+        Assert.Contains("Razor", degisiklikler[0].Hata);
+        Assert.Null(degisiklikler[1].Hata);
+    }
+
+    // ---- KOD MODU VERİTABANI KORUMASI: tabloya yeni alan eklenebilir; var olan alan silinemez, adı / türü değişemez ----
+    [Theory]
+    [InlineData("    public int Kilometre { get; set; }", "    public int Kilometre { get; set; }\n    public int? BagajHacmi { get; set; }", true)]
+    [InlineData("    public string Renk { get; set; } = \"\";", "    public string Renk { get; set; } = \"\";\n    public string KaskoNo { get; set; } = \"\";", true)]
+    [InlineData("    public int Kilometre { get; set; }", "    public int Km { get; set; }", false)]
+    [InlineData("    public int Kilometre { get; set; }", "", false)]
+    [InlineData("    public int Kilometre { get; set; }", "    public decimal Kilometre { get; set; }", false)]
+    [InlineData("    public virtual Marka? Marka { get; set; }", "    public virtual Marka? Marka { get; set; }\n    // açıklama", true)]
+    public void Kod_modu_tabloya_sadece_yeni_alan_ekler(string eski, string yeni, bool izinli)
+        => Assert.Equal(izinli, KodModu.ModelAlaniHatasi(eski, yeni) == null);
 }

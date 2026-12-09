@@ -38,7 +38,21 @@ public static class OrnekVeriler
         if (!await vt.Araclar.AnyAsync()) await DemoYukleAsync(vt, servisler.GetRequiredService<UserManager<Kullanici>>());
         // Sonradan eklenen hazır içerik (KVKK sayfaları, hazır yanıtlar, yeni araçlar): her biri bir kez
         await Guncellemeler.UygulaAsync(vt, servisler.GetRequiredService<ILoggerFactory>().CreateLogger("Guncelleme"));
+
+        // Bilgisayardaki kopyada (geliştirme ya da USB kurulumu, SQLite) Süper Admin demo hesabı her zaman olsun: bu hesap örnek
+        // verilere sonradan eklendi, daha eski yerel veritabanlarında yok. Giriş sayfasındaki listede bilerek görünmez; e-postası
+        // elle yazılınca girilir. CANLIDA (Neon / Production) ASLA eklenmez: herkesin bildiği şifreyle Süper Admin olurdu.
+        var ortam = servisler.GetRequiredService<IHostEnvironment>();
+        if (vt.Database.IsSqlite() && (ortam.IsDevelopment() || YerelKurulum.Mi))
+        {
+            var kullanicilar = servisler.GetRequiredService<UserManager<Kullanici>>();
+            if (await kullanicilar.FindByEmailAsync(SuperAdminDemo) == null)
+                await KullaniciEkleAsync(kullanicilar, SuperAdminDemo, "Deniz", "Yücel", Roller.SuperAdmin, new DateTime(1988, 6, 1), new Random(7));
+        }
     }
+
+    /// <summary>Bilgisayardaki kopyaların Süper Admin demo hesabı (şifre: DemoSifresi). Canlıda yoktur.</summary>
+    public const string SuperAdminDemo = "superadmin@rota.com";
 
     /// <summary>
     /// Yönetim → Ayarlar → "Demo verilerini sıfırla". Araç, kullanıcı, rezervasyon ve tanımları siler

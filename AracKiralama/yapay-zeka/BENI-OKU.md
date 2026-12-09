@@ -4,94 +4,97 @@ Yönetim panelindeki **Yapay Zekâ Asistanı** (`/Yonetim/YapayZeka`), siteyi T�
 
 > "Meslek gruplarına göre indirim yap, filtrede de indirimli araçlar görünsün"
 
-Model **bu bilgisayarda** çalışır; internet gerekmez. Proje USB ile laboratuvara götürülebilir.
+Model **bu bilgisayarda** çalışır; internet gerekmez. USB'den her bilgisayara tek tıkla kurulur: **USB'deki `ROTA-KUR.bat`'a çift tıklayın** (bkz. 3. bölüm).
 
 ## İki mod
 
 | Mod | Ne yapar | Ne zaman |
 |---|---|---|
-| **Panel modu** | Yapay zekâ kod yazmaz. İsteği panelin yapabildiği işlemlere çevirir: kampanya ekle, müşteri bilgisi ekle, yazı değiştir, ayar değiştir, filtre/özellik ekle, fiyat değiştir, sayfa ekle… Her işlem önce kart olarak gösterilir, siz **Uygula** dersiniz. | Çoğu istek. Hızlı ve güvenli; her değişiklik geri alınabilir. |
+| **Panel modu** (sohbet) | Yapay zekâ kod yazmaz. İsteği panelin yapabildiği 52 işleme çevirir: araç ekle / düzenle / sil / bakıma al, toplu fiyat, kampanya, müşteri bilgisi, yazı, ayar, filtre/özellik, kategori, marka, şube, ek hizmet, sayfa, yardım penceresi soruları, hazır yanıtlar, rezervasyon onayla / reddet / iptal, kara liste, yetki, hesap dondurma. **Sorulara** ("bu ay ciro ne?", "yarın hangi SUV'lar boş?") veritabanına bakarak cevap verir. Önceki mesajları hatırlar ("bunu %20 yap"). Hatasız ve risksiz değişiklikler **hemen uygulanır**; silme, toplu fiyat, rezervasyon ve kullanıcı işlemlerinde kartları gösterip onay bekler. | Çoğu istek. Hızlı ve güvenli; her değişiklik tek tıkla geri alınır. |
 | **Kod modu** (deneysel) | Yapay zekâ kod dosyalarını değiştirir. Önce dosyaları seçer, değişikliği yazar, **geçici bir kopyada derleyip dener**. Siz onaylarsanız dosyalar yedeklenip değiştirilir. | Panelin yapamadığı istekler (yeni bir sayfa düzeni, yeni bir hesap kuralı…). |
 
 > Küçük yerel modeller 1-3 dosyalık değişikliklerde iyidir, büyük özelliklerde sık hata yapar. Kod modunda "Uygula"dan önce kırmızı/yeşil farkı mutlaka okuyun.
 
 ---
 
-## 1) Evde, internetle (bir kere)
+## 1) Bir kez, internetli bilgisayarda: yapay zekâ dosyalarını indirmek
 
-**Gerekenler:** Windows 10/11, en az 8 GB RAM (16 GB önerilir), ~12 GB boş alan.
+**Gerekenler:** Windows 10/11, ~12 GB boş alan, internet.
 
-1. `AracKiralama\yapay-zeka\HAZIRLA.bat` dosyasına **çift tıklayın**.
+1. `AracKiralama\yapay-zeka\HAZIRLA.bat -Hedef C:\Users\<ad>\rota-yapay-zeka` (proje OneDrive / Masaüstü'ndeyse modelleri oraya indirmeyin: OneDrive ~9 GB'ı buluta yüklemeye çalışır).
 2. Şunlar iner (indirme yarıda kalırsa tekrar çalıştırın, kaldığı yerden devam eder):
 
 | Klasör | İçerik | Boyut |
 |---|---|---|
-| `motor\vulkan`, `motor\cpu` | llama.cpp motoru (`llama-server.exe`). Kurulum istemez. | ~65 MB |
-| `modeller\` | Küçük model (Qwen3.5-4B) ve orta model (Qwen3.5-9B) | ~8,4 GB |
-| `araclar\dotnet` | Kurulumsuz .NET 10 SDK (laboratuvarda .NET yoksa) | ~300 MB |
-| `araclar\nuget` | Projenin paketleri (internetsiz derleme için) | ~300 MB |
+| `motor\vulkan`, `motor\cpu` | llama.cpp motoru (`llama-server.exe`). Kurulum istemez. | ~165 MB |
+| `modeller\` | Küçük model (Qwen3.5-4B) ve orta model (Qwen3.5-9B) | ~8 GB |
+| `araclar\dotnet` | Kurulumsuz .NET 10 SDK (sadece kod modu için) | ~300 MB |
+| `araclar\nuget` | Projenin paketleri (kod modunda internetsiz derleme için) | ~300 MB |
 
-Seçenekler: `HAZIRLA.bat -SadeceKucuk` (orta modeli indirmez, ~3 GB daha az), `HAZIRLA.bat -DotnetYok` (laboratuvarda .NET 10 SDK kuruluysa).
+## 2) USB'yi hazırlamak (her yeni sürümde, geliştirici bilgisayarında)
 
-## 2) USB'ye kopyalama
+1. USB'yi takın. **exFAT ya da NTFS** olmalı (FAT32 4 GB'tan büyük dosyayı almaz; orta model 5,3 GB). 16 GB'lık USB yeter.
+2. `AracKiralama\usb\USB-HAZIRLA.bat` → takılı USB'yi bulur, onay ister, hazırlar (~2 dakika + kopyalama).
+   Önce bir klasöre hazırlamak için: `USB-HAZIRLA.bat -Hedef C:\RotaUSB` (sonra içini USB'ye kopyalayın).
+   Sadece küçük model (~4 GB, FAT32'ye de sığar): `-SadeceKucuk`.
+3. USB'de şunlar olur: **`ROTA-KUR.bat`** (tek düğme), `OKU-BENI.txt` ve `rota\` klasörü
+   (hazır derlenmiş uygulama + kaynak kod + motor `program.tar`, kod modu araçları `araclar.tar`, modeller).
 
-- USB **exFAT ya da NTFS** biçiminde olmalı. **FAT32, 4 GB'tan büyük dosyayı almaz** (orta model 5,7 GB). 32 GB'lık bir USB yeter.
-- Bütün `automarket` klasörünü (ya da sadece `AracKiralama` klasörünü) kopyalayın.
-- **Proje OneDrive / Masaüstü klasöründeyse** modelleri oraya indirmeyin: OneDrive ~9 GB'ı buluta yüklemeye çalışır.
-  Ya doğrudan USB'ye indirin: `HAZIRLA.bat -Hedef E:\automarket\AracKiralama\yapay-zeka`
-  ya da başka bir klasöre indirip (`-Hedef C:\rota-yapay-zeka`) o klasörün içindekileri USB'deki `AracKiralama\yapay-zeka\` klasörüne kopyalayın.
-- USB'den doğrudan çalışır, ama laboratuvar bilgisayarının diskine kopyalamak model yüklemeyi hızlandırır.
+Neden böyle: laboratuvarda **derleme yapılmaz** (eski kurulumdaki "Derleme başarısız" hatası buradan çıkıyordu),
+**.NET kurmak gerekmez** (uygulama .NET'i içinde taşır), zip açılmaz (tar tek parça okunur). Yapay zekâ motorunun
+ihtiyaç duyduğu Visual C++ dosyaları motorun yanına konur: bilgisayarda yüklü olmasa da açılır.
 
-## 2b) Tek klasör + zip (başka bilgisayara kurulum)
+## 3) Her bilgisayarda: tek tıkla kurmak ve açmak (internetsiz)
 
-`PAKETLE.bat` her şeyi (proje, motor, modeller, taşınabilir .NET, paketler) tek klasörde toplayıp zip yapar.
-Zip'i alan bilgisayarda hiçbir şey kurmak ve internet gerekmez.
+1. USB'yi takın, **`ROTA-KUR.bat`'a çift tıklayın.** Yönetici izni, internet, .NET, Visual Studio gerekmez.
+2. Program `C:\Rota`'ya açılır (~15 sn; C:\ yazılamıyorsa kullanıcının kendi klasörüne), masaüstüne **"Rota Araç Kiralama"**
+   kısayolu konur ve **site hemen tarayıcıda açılır**. Bu sırada pencere yapay zekâ modellerini kopyalar
+   (küçük model her zaman, bellek 14 GB ve üzeriyse orta model de); bitince asistan kendiliğinden çalışır.
+3. Sonraki açılışlar: masaüstündeki **"Rota Araç Kiralama"** simgesi. Kapatmak: siyah pencereyi kapatın
+   (yapay zekâ motoru da kapanır).
+4. Giriş: `superadmin@rota.com` / `Rota123!` (asistan sadece Süper Admin'e açıktır). Panel → **Yapay Zekâ Asistanı**.
+5. İsteğinizi yazın → **Enter**. Hatasız ve risksizse hemen uygulanır ("Uygulandı" + bakılacak sayfanın linki). Riskliyse kartları okuyun → gerekirse **Değerleri düzenle** → **Seçilenleri uygula**.
+6. Beğenmediyseniz cevabın altındaki **Geri al** (ya da sayfanın altındaki **Geçmiş**). Devamını aynı sohbette isteyin ("bunu %20 yap"); konu değişince **Yeni sohbet**.
 
-1. Bu bilgisayarda, internetle, bir kere: `HAZIRLA.bat -Hedef C:\Users\<ad>\rota-yapay-zeka` (taşınabilir .NET de insin).
-2. `PAKETLE.bat -Ad Rota-Hafta4` → `C:\Users\<ad>\Rota-Hafta4\` klasörü ve `C:\Users\<ad>\Rota-Hafta4.zip` (iki modelle ~9,5 GB).
-   `-SadeceKucuk` ile sadece küçük model girer: ~3,5 GB, FAT32 USB'ye de sığar.
-3. USB'ye (exFAT ya da NTFS) koyun: büyük zip, `paket\KUR.bat`, `paket\TESHIS.bat` ve paketin kökündeki `KURULUM-OKU.txt`.
-   (İsteğe bağlı `automarket.zip`: sadece proje. Varsa KUR.bat projeyi ondan açar; haftalık güncellemede sadece bunu değiştirmek yeter.)
-4. Diğer bilgisayarda: USB'deki `KUR.bat`'a çift tık (internetsiz). Proje `Masaüstü\automarket\AracKiralama\`,
-   yapay zekâ dosyaları `C:\Users\<ad>\rota-yapay-zeka\` klasörüne kurulur; sonra her seferinde
-   `Masaüstü\automarket\AracKiralama\yapay-zeka\BASLAT.bat`.
-   `BASLAT.bat` yapay zekâ dosyalarını önce kendi klasöründe, yoksa `C:\Users\<ad>\rota-yapay-zeka` ve `C:\rota-yapay-zeka`'da arar.
-5. "Derleme başarısız" olursa: o bilgisayarda USB'deki `TESHIS.bat` → USB'ye `teshis-<bilgisayar>.txt` yazar (Windows, disk, antivirüs, .NET bilgisi ve derleme çıktısı).
-
-Paket OneDrive / Masaüstü dışında kurulur: içine koyulursa OneDrive ~10 GB'ı buluta yüklemeye çalışır.
-
-## 3) Laboratuvarda (internetsiz)
-
-1. `AracKiralama\yapay-zeka\BASLAT.bat` dosyasına **çift tıklayın**. Siyah pencere açık kalmalı.
-2. ~15 saniye sonra tarayıcı açılır. Açılmazsa: <http://localhost:5046/Yonetim/YapayZeka>
-3. Giriş: `admin@rota.com` / `Rota123!`
-4. Üstteki durum çubuğu yeşil (**Hazır**) olana kadar bekleyin. İlk açılışta model belleğe yüklenir (10-60 sn).
-5. İsteğinizi yazın → **Gönder** → kartları okuyun → gerekirse değerleri değiştirin → **Seçilenleri uygula**.
-6. Beğenmediyseniz sayfanın altındaki **Geçmiş**'ten **Geri al**.
-
-Kapatmak: siyah pencerede `Ctrl+C`, sonra `C` (ya da pencereyi kapatın). Yapay zekâ motoru da kendiliğinden kapanır, bellekte kalmaz.
+- **Güncellemek:** yeni USB paketiyle `ROTA-KUR.bat`'ı tekrar çalıştırın. Veritabanı (`C:\Rota\veri`) korunur, aynı modeller yeniden kopyalanmaz.
+- **Kaldırmak:** `C:\Rota\ROTA-KALDIR.bat`.
+- **Veritabanı:** her bilgisayarın kendi örnek verileri (`C:\Rota\veri\arackiralama.db`). Canlı siteye (Neon) asla bağlanılmaz.
+- **Port:** 5046 doluysa (örneğin BASLAT.bat ile ikinci bir kopya açıksa) 5047, 5048… kendiliğinden seçilir.
+- **Kod modu** için `C:\Rota\ROTA-KOD-MODU.bat` (kaynak koddan açar, ilk açılışta 1-2 dakika derler). Proje klasörüyle çalışan geliştiriciler eskisi gibi `AracKiralama\yapay-zeka\BASLAT.bat` kullanabilir.
+- Kurulum hata verirse USB'ye `rota-teshis-<bilgisayar>.txt` yazılır (Windows, bellek, disk, ekran kartı ve kurulum çıktısı).
 
 ### Model seçimi ve hız
 
-Model kendiliğinden seçilir: bilgisayarın belleği 16 GB ve üzeriyse orta model, değilse küçük model. Durum çubuğundan değiştirebilirsiniz (**Başlat**).
+Model kendiliğinden seçilir: **bu bilgisayarın belleğine (RAM + ekran kartı) sığan en büyük model.** Proje klasöründeki `modeller\` dışında her diskteki `\YerelAsistan\modeller\` klasörü de taranır (oradaki büyük model ve NVIDIA için CUDA motoru da kullanılır). Durum çubuğundan elle değiştirebilirsiniz (**Başlat**).
 
-Ölçülen süreler (2026-11-11, i7-12650H dizüstü, 32 GB RAM, RTX 4060 8 GB):
+| Bilgisayar | Seçilen model |
+|---|---|
+| 32 GB RAM + 8 GB NVIDIA ekran kartı (bu dizüstü) | Qwen3.6-35B-A3B (22 GB; `D:\YerelAsistan\modeller`) |
+| 16 GB RAM (ekran kartı olsun olmasın) | Qwen3.5-9B |
+| 8 GB RAM | Qwen3.5-4B |
 
-| Durum | Motorun açılması | İlk istek | Sonraki istekler | Kod modu (öneri + deneme derlemesi) |
-|---|---|---|---|---|
-| Ekran kartıyla, küçük model (4B) | 10-15 sn | ~28 sn | 1-8 sn | — |
-| Ekran kartıyla, orta model (9B) | ~15 sn | ~15 sn | 2-5 sn (SSS sayfası gibi uzun yazılar ~20 sn) | 15-45 sn + ~4 sn |
-| Sadece işlemci, küçük model (4B) | ~10 sn | ~67 sn | 7-8 sn | önerilmez |
+Ölçülen süreler (2026-12-03, i7-12650H dizüstü, 32 GB RAM, RTX 4060 8 GB, CUDA motoru):
 
-- **İlk istek** uzundur: model, talimatı ve sitenin durumunu bir kez okur. Sonraki istekler bunu önbellekten kullanır.
+| Model | Motorun açılması | Kuralları önceden okuma (sayfa açılınca, arka planda) | Cevap (ortanca / en uzun) | Yazma hızı | 52 senaryoluk test |
+|---|---|---|---|---|---|
+| 35B-A3B (otomatik) | ~16 sn | ~30 sn | 6,7 sn / 36 sn | ~30 token/sn | **52/52** |
+| 9B | ~10 sn | ~13 sn | ~8 sn | ~35 token/sn | 50/52 (iki hata da sonra kurallarla giderildi) |
+
+- **Sayfa açılınca** model belleğe yüklenir ve asistanın kuralları + sitenin durumu (~20 bin token) önceden okunur; siz yazarken bu iş biter. Bir değişiklikten sonra sadece değişen kısım yeniden okunur.
+- 35B ekran kartına sığmaz: 40 katmanın 33'ünün "uzman" ağırlıkları RAM'de, gerisi ekran kartında çalışır (`--n-cpu-moe 33`, 2048'lik parti). `llama-bench` ile ölçüldü: 30 → istem okuma 460 token/sn, 33 → 950, 34 → 850; 27'de kart taşıyor (45). Farklı ekran kartında sayı bellekten hesaplanır; elle vermek için `appsettings.json` → `YapayZeka:CpuMoeKatmani`.
+- Ekran kartı yoksa motor işlemciyle çalışır ve asistan **kısa bağlam** kullanır (sadece istekle ilgili yazı / ayar satırları); yine de ilk cevap 1-3 dakika sürebilir. Küçük model seçmek hızlandırır.
 - Laboratuvar bilgisayarının işlemcisi daha zayıfsa süreler 2-3 katı olabilir.
-- Ekran kartı varsa motor onu kendiliğinden kullanır (Vulkan). Yoksa işlemciyle çalışır.
 
-**Doğruluk** (aynı bilgisayarda, `tests/uctan-uca/yapay-zeka.mjs` ile 11 örnek istek):
-- Orta model (9B): 11/11 doğru.
-- Küçük model (4B): 10/11 doğru. Bazen fazladan bir kart ekler ya da bir değeri atlar. Hatalı kartlar kırmızı ve işaretsiz gelir.
+**Doğruluk testi:** `tests/uctan-uca/yapay-zeka-tam.mjs --uygulama` → 52 senaryo (içerik, kampanya, araç, tanım, rezervasyon, kullanıcı, veri soruları, yapılamayanlar, çok turlu sohbet); her biri uygulanıp hemen geri alınır. Örnek verilerle ve geçici bir veri klasörüyle çalıştırın (gerçek verilere ve Neon'a dokunmaz):
 
-Her durumda kartları okuyup öyle uygulayın.
+```
+set DATA_DIR=C:\Temp\rota-test
+set "ConnectionStrings__PostgreSql= "
+yapay-zeka\BASLAT.bat
+node tests\uctan-uca\yapay-zeka-tam.mjs --uygulama
+```
+
+Her durumda kartları okuyup öyle uygulayın; yanlışsa **Geri al**.
 
 ---
 
@@ -103,9 +106,11 @@ Her durumda kartları okuyup öyle uygulayın.
 4. **4) Uygula** → dosyaların eski hali `AracKiralama\.yapay-zeka-yedek\<tarih>\` klasörüne yedeklenir, sonra değiştirilir.
 5. **Şimdi yeniden başlat** → `BASLAT.bat` projeyi yeniden derleyip açar, sayfa kendini yeniler.
 
-- Bir **model dosyası** (Modeller/ ya da Veri/) değiştiyse yerel veritabanı (`arackiralama.db`) yedeklenip örnek verilerle yeniden oluşturulur (proje migration kullanmıyor).
+- Bir **model dosyası** (Modeller/ ya da Veri/) değiştiyse açılışta yerel veritabanının (`arackiralama.db`) yedeği alınır ve yeni alanlar / tablolar mevcut verilerin üstüne eklenir; **kayıtlı veriler korunur**. Kod modu var olan bir alanı silemez, adını ya da türünü değiştiremez (veri bozulur); bunu bir geliştirici elle yapar.
 - **Uygulama açılmazsa:** `BASLAT.bat` "G" tuşuyla son değişikliği geri almayı teklif eder. Ya da `GERI-AL.bat`'a çift tıklayın.
-- Denendi (orta model, ekran kartıyla): "Araç kartında kilometre de görünsün" ve "Araç detay sayfasında plaka gösterilsin" istekleri dosya seçiminden geri almaya kadar 9 adımın hepsini geçti. Bir denemede model olmayan bir alan adı uydurdu; deneme derlemesi bunu yakaladı, gerçek dosyalara dokunulmadı.
+- **Otomatik hazırla** düğmesi dosya bulma → değişiklik → deneme derlemesini kendisi yapar; derleme hatası çıkarsa hataları modele gösterip en çok 3 kez düzelttirir. Uygulamayı yine siz onaylarsınız.
+- Denendi (35B, 2026-12-03): "Araç kartında kilometre de görünsün" (42 sn) ve "Araç detay sayfasında plaka gösterilsin" (31 sn) ilk denemede derlendi. Derlemenin yakalayamadığı Razor biçim hatası (`@a.Kilometre:N0` sayfaya ":N0" basar) artık otomatik yakalanır.
+- Daha önce (9B, 2026-11-11): aynı iki istek dosya seçiminden geri almaya kadar 9 adımın hepsini geçti. Bir denemede model olmayan bir alan adı uydurdu; deneme derlemesi bunu yakaladı, gerçek dosyalara dokunulmadı.
 - İstekte hangi sayfa olduğunu açık yazın: "müşterinin gördüğü araç detay sayfası" ya da "yönetim panelindeki araç detayı".
 - Kod modu sadece **Admin** hesabıyla ve proje kaynak koddan çalışırken açıktır. Canlı sitede (Render) kapalıdır.
 
@@ -135,7 +140,9 @@ Bilgisayarda zaten Ollama / LM Studio varsa `src\AracKiralama.Web\appsettings.js
 | `Servisler/YapayZeka/YapayZekaSunucusu.cs` | `llama-server.exe`'yi açar / kapatır, modeli seçer |
 | `Servisler/YapayZeka/YapayZekaServisi.cs` | Modele soru sorar (cevap JSON şemasına uymak zorunda) |
 | `Servisler/YapayZeka/YapayZekaBaglami.cs` | Modele gönderilen talimat: kurallar + sitenin durumu + örnekler |
-| `Servisler/YapayZeka/PanelIslemleri.cs` | Asistanın yapabildiği işlemler (doğrula / uygula / geri al). **Yeni yetenek = buraya yeni sınıf.** |
+| `Servisler/YapayZeka/PanelIslemleri.cs` | İşlemlerin altyapısı (doğrula / uygula / geri al, esnek ad eşleştirme, riskli işlem) ve `Hepsi` listesi |
+| `Servisler/YapayZeka/Islemler/*.cs` | Asistanın yapabildiği 52 işlem, konularına göre. **Yeni yetenek = ilgili dosyaya yeni sınıf + `Hepsi`'ne bir satır.** |
+| `Servisler/YapayZeka/VeriSorgulari.cs` | "veri_sorgula": ciro, rezervasyonlar, müsait araçlar, müşteriler, ödemeler, bakımlar, kampanya kullanımı |
 | `Servisler/YapayZeka/KodModu.cs` | Kod modu: dosya seçimi, öneri, deneme derlemesi, yedekli uygulama |
 | `Areas/Yonetim/Controllers/YapayZekaController.cs` | Sayfa ve uç noktalar |
 | `wwwroot/js/yapay-zeka.js` | Sayfanın davranışı |

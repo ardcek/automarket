@@ -15,7 +15,7 @@ set "PROJE=%KOK%..\src\AracKiralama.Web"
 
 rem ---- Yapay zeka dosyalari (motor, modeller, araclar) nerede? ----
 rem Once bu klasor; yoksa YapayZeka__Klasor degiskeni, C:\Users\<ad>\rota-yapay-zeka, C:\rota-yapay-zeka.
-rem (~9 GB; proje Masaustu/OneDrive'daysa disarida durmalari daha iyi: KUR.bat oraya kurar.)
+rem (~9 GB; proje Masaustu/OneDrive'daysa disarida durmalari daha iyi.)
 set "YZ="
 if exist "%KOK%modeller\*.gguf" set "YZ=%KOK:~0,-1%"
 if not defined YZ if defined YapayZeka__Klasor if exist "%YapayZeka__Klasor%\modeller\*.gguf" set "YZ=%YapayZeka__Klasor%"
@@ -23,7 +23,7 @@ if not defined YZ if exist "%USERPROFILE%\rota-yapay-zeka\modeller\*.gguf" set "
 if not defined YZ if exist "C:\rota-yapay-zeka\modeller\*.gguf" set "YZ=C:\rota-yapay-zeka"
 if defined YZ set "YapayZeka__Klasor=%YZ%"
 if defined YZ echo Yapay zeka dosyalari: %YZ%
-if not defined YZ echo Yapay zeka dosyalari bulunamadi: site acilir ama asistan "kurulu degil" der. USB'deki KUR.bat'i calistirin.
+if not defined YZ echo Yapay zeka dosyalari bulunamadi: site acilir ama asistan "kurulu degil" der. USB ile kurulduysa C:\Rota\ROTA.bat'i kullanin.
 if not defined YZ set "YZ=%KOK:~0,-1%"
 
 rem ---- .NET: tasinabilir surum varsa o kullanilir; bilgisayardaki baska .NET / Visual Studio ayarlari karismasin ----
@@ -37,7 +37,7 @@ if exist "%YZ%\araclar\dotnet\dotnet.exe" (
 )
 where dotnet >nul 2>nul
 if errorlevel 1 (
-    echo .NET bulunamadi. USB'deki KUR.bat'i calistirin ya da .NET 10 SDK kurun.
+    echo .NET bulunamadi. USB'deki ROTA-KUR.bat ile kurun - C:\Rota\ROTA.bat .NET istemez - ya da .NET 10 SDK kurun.
     pause
     exit /b 1
 )
@@ -52,7 +52,7 @@ set ROTA_BASLATICI=1
 set ASPNETCORE_ENVIRONMENT=Development
 set ASPNETCORE_URLS=http://localhost:5046
 
-echo Site: http://localhost:5046   Panel: http://localhost:5046/Yonetim/YapayZeka   (admin@rota.com / Rota123!)
+echo Site: http://localhost:5046   Panel: http://localhost:5046/Yonetim/YapayZeka   (superadmin@rota.com / Rota123!)
 echo Ilk acilista proje derlenir (1-2 dakika). Tarayici, site hazir olunca kendiliginden acilir.
 rem Tarayiciyi site cevap verince ac (arka planda /health adresini yoklar, en cok ~10 dakika).
 rem Yeni bir bilgisayarda ilk derleme uzun surer; sabit bir bekleme yetmez. ROTA_TARAYICI_ACMA=1 ise acilmaz.

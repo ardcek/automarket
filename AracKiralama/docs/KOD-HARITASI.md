@@ -184,26 +184,32 @@ Program.cs
 ## Akış 7: Yapay Zekâ Asistanı'na "meslek gruplarına indirim yap" yazılıyor
 
 ```
-Tarayıcı (wwwroot/js/yapay-zeka.js) ── POST /Yonetim/YapayZeka/Sor { istek }
+Tarayıcı (wwwroot/js/yapay-zeka.js) ── POST /Yonetim/YapayZeka/Sor { istek, gecmis (sohbetin önceki turları), hemenUygula }
   │
   ▼
 Areas/Yonetim/Controllers/YapayZekaController.cs → Sor()
-  │  1) YapayZekaBaglami.PanelSistemiAsync()   modele talimat: kurallar + işlem listesi + SİTENİN DURUMU + örnekler
-  │  2) PanelIslemleri.Sema()                  cevabın uyması gereken JSON şeması
-  │  3) YapayZekaServisi.SorAsync()            → http://127.0.0.1:8089/v1/chat/completions
+  │  1) YapayZekaBaglami.PanelSistemiAsync()   modele talimat: kurallar + 52 işlem + örnekler (hiç değişmez, başta)
+  │                                            + AYARLAR + YAZILAR + SİTENİN DURUMU + ÖZET + bekleyen talepler (sonda)
+  │  2) PanelIslemleri.Sema()                  cevabın uyması gereken JSON şeması {dusunce, anladigim, islemler[]}
+  │  3) YapayZekaServisi.SorAsync()            → http://127.0.0.1:8089/v1/chat/completions (cache_prompt: baş kısım önbellekten)
   │        └─ motor: llama-server.exe (YapayZekaSunucusu açtı) + .gguf model, bu bilgisayarda, internetsiz
-  │  4) PanelIslemleri.DogrulaAsync()          her işlemi kontrol eder, kart hazırlar (hiçbir şey değişmez)
-  │        hata varsa → modele hataları gösterip bir kez düzelttirir
+  │  4) "veri_sorgula" istediyse → VeriSorgulari.CalistirAsync() (ciro, rezervasyonlar, müsait araçlar...) → sonuç modele, model cevabı tamamlar (en çok 3 kez)
+  │  5) PanelIslemleri.DogrulaAsync()          her işlemi kontrol eder, adları düzeltir ("luks" → "Lüks"), kart hazırlar (hiçbir şey değişmez)
+  │        hata varsa → modele hataları gösterip düzelttirir (en çok 2 kez, en az hatalı cevap seçilir)
+  │  6) hemenUygula açık + kartlar hatasız + hiçbiri riskli değilse → PanelIslemleri.UygulaAsync() hemen
   ▼
-Tarayıcı: "Anladığım: …" + kartlar (Müşteri bilgisi ekle · Kampanya ekle ×3 · Ayarı değiştir)
-  │  kullanıcı değerleri düzeltir, "Seçilenleri uygula"
+Tarayıcı (sohbet balonu): "Anladığım: …" + kartlar (Müşteri bilgisi ekle · Kampanya ekle ×3 · Ayarı değiştir)
+  │  uygulandıysa: "Uygulandı" + linkler + Geri al (POST /GeriAlHemen/5)
+  │  riskliyse (silme, toplu fiyat, rezervasyon, kullanıcı): kartlar + "Seçilenleri uygula"
   ▼
 POST /Yonetim/YapayZeka/Uygula → PanelIslemleri.UygulaAsync()
   │  tek transaction: her işlemin UygulaAsync'i (INSERT MusteriAlanlari, INSERT Kampanyalar, UPDATE SiteAyarlari)
-  │  eski değerler → YapayZekaKayitlari.GeriAlmaJson   ("Geri al" bunları kullanır)
+  │  eski değerler → YapayZekaKayitlari.GeriAlmaJson   ("Geri al" bunları kullanır; silinen kayıt aynı numarasıyla geri gelir: Anlik)
   ▼
 Sitede: araç listesinde İndirimler filtresi, kartlarda rozet (KampanyaServisi)
 ```
+
+İşlemler `Servisler/YapayZeka/Islemler/` klasöründe konularına göre: `IcerikIslemleri.cs` (yazı, ayar, sayfa, yardım soruları, hazır yanıtlar), `KampanyaIslemleri.cs`, `AracIslemleri.cs` (araç, toplu fiyat, özellik/filtre, bakım), `TanimIslemleri.cs` (kategori, marka, şube, ek hizmet, yakıt/vites), `RezervasyonIslemleri.cs` (onayla/reddet/iptal), `KullaniciIslemleri.cs` (kara liste, yetki, dondurma; Süper Admin'e dokunmaz), `SohbetIslemleri.cs` (cevap, veri sorgusu, yapılamaz).
 
 Kod modunda aynı sayfa `KodModu.cs`'i kullanır: `DosyaSecAsync` → `OnerAsync` → `DeneAsync` (%TEMP%'te kopya + `dotnet build`) → `UygulaAsync` (yedek: `.yapay-zeka-yedek/`) → `YenidenBaslat` (çıkış kodu 42, `BASLAT.bat` yeniden açar).
 
@@ -255,5 +261,5 @@ Sayfalarda hiç `<script>` kodu yoktur (güvenlik politikası). Davranışlar HT
 | `grafikler.js` | Gösterge paneli ve rapor grafikleri (Chart.js) | `<script type="application/json" id="grafik-verisi">` bloğu |
 | `tema.js` | Sayfa açılmadan koyu / açık temayı uygular (beyaz yanıp sönme olmasın); cihazda "hareketi azalt" kapalıysa `<html>`'e `animasyon` sınıfını ekler | `<head>` içinde |
 | `efektler.js` | Müşteri sitesinin fareyle / görünürlükle çalışan hareketleri: kaydırınca belirme, sayaçlar, kartın fareyle eğilmesi, koyu bölümlerde fareyle derinlik, ekranda olmayan hareketleri durdurma, üst menünün saydam → buzlu cam olması, telefondaki alt rezervasyon çubuğu. Görünümü ve kaydırmaya bağlı paralaks `wwwroot/css/vitrin.css`'te (JavaScript'siz) | `data-goster`, `data-sayac="1481"`, `data-egim`, `data-sahne` + `data-derinlik` / `data-dondur`, `data-duraklat`, `data-miknatis`, `data-mobil-cubuk="#id"`, `data-gizle-gorunce`, `data-imlec-yazi`, `data-perde`, `data-gaz` (tam liste dosyanın başında) |
-| `yapay-zeka.js` | Yapay Zekâ Asistanı: durum çubuğu, istek gönderme, işlem kartları, önizleme, kod modu adımları | `/Yonetim/YapayZeka` sayfası |
+| `yapay-zeka.js` | Yapay Zekâ Asistanı: durum çubuğu, sohbet (önceki turlar, hemen uygula, geri al), işlem kartları, önizleme, kod modu (otomatik hazırla) | `/Yonetim/YapayZeka` sayfası |
 | `duzenleyici.js` | Site Düzenleyici: yazdıkça taslak, sağda canlı önizleme | `/Yonetim/Duzenleyici` sayfası |

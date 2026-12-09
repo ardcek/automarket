@@ -128,6 +128,7 @@ builder.Services.AddSingleton<YapayZekaSunucusu>();   // motoru açıp kapatan t
 builder.Services.AddHttpClient<YapayZekaServisi>(h => h.Timeout = TimeSpan.FromMinutes(15));   // yavaş bilgisayarda cevap uzun sürebilir
 builder.Services.AddScoped<YapayZekaBaglami>();
 builder.Services.AddScoped<PanelIslemleri>();
+builder.Services.AddScoped<VeriSorgulari>();     // asistanın "bu ay ciro ne?" gibi sorulara gerçek veriden cevap vermesi
 builder.Services.AddScoped<KodModu>();
 
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
@@ -158,16 +159,18 @@ CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("tr-TR");
 // 5) VERİTABANINI HAZIRLA: tablolar yoksa oluştur, boşsa örnek verileri yükle
 // ---------------------------------------------------------------------------
 // Yapay zekâ kod modu bir model dosyasını değiştirdiyse "veritabanini-yenile.isaret" bırakır.
-// Proje migration kullanmadığı için yeni kolonlar ancak veritabanı yeniden oluşturulunca gelir:
-// yerel SQLite dosyası yedeklenip silinir, aşağıda örnek verilerle yeniden oluşturulur. (Neon'a asla dokunulmaz.)
+// Veriler SİLİNMEZ: yerel SQLite dosyasının bir kopyası yedek olarak alınır, sonra aşağıdaki OrnekVeriler.YukleAsync →
+// SemaGuncelleyici koda eklenen yeni tablo / kolonları mevcut verilerin üstüne ekler. (Kod modu alan silmeye, adını ya da
+// türünü değiştirmeye izin vermez: KodModu.Denetle.) Neon'a asla dokunulmaz.
 var yenileIsareti = Path.Combine(builder.Environment.ContentRootPath, "veritabanini-yenile.isaret");
 if (File.Exists(yenileIsareti) && !sayfalarNeondan)
 {
     var dbYolu = Path.Combine(veriKlasoru, "arackiralama.db");
-    if (File.Exists(dbYolu)) File.Move(dbYolu, $"{dbYolu}.yedek-{DateTime.Now:yyyyMMdd-HHmmss}");
-    foreach (var ek in new[] { "-shm", "-wal" }) File.Delete(dbYolu + ek);
+    var damga = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+    foreach (var ek in new[] { "", "-wal" })   // -wal: henüz ana dosyaya yazılmamış son değişiklikler
+        if (File.Exists(dbYolu + ek)) File.Copy(dbYolu + ek, $"{dbYolu}.yedek-{damga}{ek}", overwrite: true);
     File.Delete(yenileIsareti);
-    app.Logger.LogWarning("Model değiştiği için yerel veritabanı yedeklendi ve yeniden oluşturuluyor.");
+    app.Logger.LogWarning("Model değişti: yerel veritabanı yedeklendi ({Yedek}); yeni tablo / kolonlar verilere dokunmadan eklenecek.", $"arackiralama.db.yedek-{damga}");
 }
 
 using (var kapsam = app.Services.CreateScope())

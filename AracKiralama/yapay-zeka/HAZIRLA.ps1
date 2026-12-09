@@ -129,4 +129,4 @@ if ($kok -eq $PSScriptRoot) {
     Write-Host "İndirilenler projenin dışında. USB'de bu klasörün İÇİNDEKİLERİ (motor, modeller, araclar) AracKiralama\yapay-zeka\ altına kopyalayın," -ForegroundColor Green
     Write-Host "ya da bu bilgisayarda kullanmak için appsettings.json → YapayZeka → Klasor = $kok yazın." -ForegroundColor Green
 }
-Write-Host "Başka bir bilgisayar için her şeyi tek klasör + zip yapmak: PAKETLE.bat (bkz. BENI-OKU.md)" -ForegroundColor Green
+Write-Host "Her bilgisayara tek tıkla kurulan USB hazırlamak: AracKiralama\usb\USB-HAZIRLA.bat (bkz. BENI-OKU.md)" -ForegroundColor Green

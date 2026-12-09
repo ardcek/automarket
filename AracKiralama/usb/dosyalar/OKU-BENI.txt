@@ -1,0 +1,36 @@
+﻿ROTA ARAÇ KİRALAMA — USB KURULUMU
+=================================
+
+KURMAK (her bilgisayarda bir kez, ~1-5 dakika)
+  1. USB'yi takın.
+  2. USB'deki ROTA-KUR.bat dosyasına ÇİFT TIKLAYIN.
+     (Windows "bilinmeyen yayımcı" ya da "Windows bilgisayarınızı korudu" derse: "Ek bilgi" → "Yine de çalıştır".)
+  3. Bekleyin: site birkaç saniyede tarayıcıda açılır. Pencere yapay zekâ modellerini kopyalamayı bitirince
+     "KURULUM TAMAM" yazar ve kendiliğinden kapanır. Sonra USB'yi çıkarabilirsiniz.
+
+  Gerekmeyenler: internet, .NET, Visual Studio, yönetici izni. Derleme yapılmaz.
+  Kurulum yeri: C:\Rota (yazılamıyorsa kullanıcının kendi klasörü). Diskte ~10 GB boş yer olmalı (35B de kopyalanacaksa ~32 GB).
+
+AÇMAK (kurulumdan sonra)
+  Masaüstündeki "Rota Araç Kiralama" simgesine çift tıklayın. Tarayıcı kendiliğinden açılır.
+  Kapatmak için siyah pencereyi kapatın.
+
+GİRİŞ (giriş sayfasında bu hesaplar tek tıkla görünür; bu kurulum örnek verilerle gelir, canlı sitedeki hesaplarınız burada yoktur)
+  Admin: admin@rota.com / Rota123!   ·   Personel: personel@rota.com / Rota123!   ·   Müşteri: musteri@rota.com / Rota123!
+
+YAPAY ZEKÂ ASİSTANI
+  Yönetim paneli → Yapay Zekâ Asistanı. İnternetsiz çalışır; model bilgisayarın belleğine göre seçilir
+  (32 GB ve üzeri: büyük model 35B de kopyalanır, 16 GB ve üzeri: orta model 9B, daha az: küçük model 4B). Ekran kartı varsa kendiliğinden kullanılır.
+  Kod modu için Rota klasöründeki ROTA-KOD-MODU.bat ile açın (proje ilk açılışta derlenir).
+
+GÜNCELLEMEK
+  Yeni USB paketiyle ROTA-KUR.bat'i tekrar çalıştırın. Veritabanı (siteye girilen her şey) korunur;
+  aynı modeller yeniden kopyalanmaz. Kod modunda kaynak kodda yapılan değişiklikler YENİ PAKETLE DEĞİŞİR.
+
+KALDIRMAK
+  C:\Rota\ROTA-KALDIR.bat
+
+SORUN ÇIKARSA
+  Kurulum hata verirse USB'ye rota-teshis-<bilgisayar adı>.txt yazılır; ekipten birine gösterin.
+  Site açılmıyorsa: masaüstündeki simgeyi tekrar deneyin; olmazsa ROTA-KUR.bat'i yeniden çalıştırın.
+  Canlı siteye (automarket.ardcek.com / Neon) hiçbir şey yazılmaz: bu kurulum tamamen bu bilgisayardadır.

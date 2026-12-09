@@ -39,7 +39,8 @@ Bilgisayarınızda veritabanı kurmanıza **gerek yoktur**; program ilk açıld�
 Ayrıca:
 - **[docs/KOD-HARITASI.md](docs/KOD-HARITASI.md)**: "Kullanıcı bir butona basınca hangi dosyalar sırayla çalışır?" Kodu ezberlemeden anlamak için yol haritası.
 - **[docs/GELISTIRICI-REHBERI.md](docs/GELISTIRICI-REHBERI.md)**: "Hoca şunu eklemenizi isterse" tarifleri (yeni filtre, yeni alan, yeni ayar, yeni sayfa...).
-- **[yapay-zeka/BENI-OKU.md](yapay-zeka/BENI-OKU.md)**: internetsiz **Yapay Zekâ Asistanı**'nın kurulumu (USB ile laboratuvara götürmek) ve kullanımı.
+- **USB ile her bilgisayara tek tıkla kurulum:** USB'deki `ROTA-KUR.bat`'a çift tıklayın (internet, .NET, yönetici izni gerekmez; derleme yapılmaz). USB'yi hazırlamak: `usb/USB-HAZIRLA.bat`. Ayrıntılar: [usb/dosyalar/OKU-BENI.txt](usb/dosyalar/OKU-BENI.txt).
+- **[yapay-zeka/BENI-OKU.md](yapay-zeka/BENI-OKU.md)**: internetsiz **Yapay Zekâ Asistanı**'nın kurulumu (USB paketi, model seçimi, hız ölçümleri) ve kullanımı.
 - **[docs/SUNUM.md](docs/SUNUM.md)**: sunum akışı ve hocanın sorabileceği sorular.
 
 ---
@@ -432,11 +433,14 @@ Koda dokunmadan indirim tanımlamak için.
 
 ### 7.8. Yapay Zekâ Asistanı (`/Yonetim/YapayZeka`)
 
-Ne istediğinizi Türkçe yazarsınız ("Meslek gruplarına göre indirim yap, filtrede de görünsün"); bilgisayardaki yapay zekâ modeli değişiklikleri **kart kart** hazırlar, siz **Uygula** dersiniz. **İnternet gerekmez.**
+Sohbet gibi çalışır: ne istediğinizi Türkçe yazarsınız ("Meslek gruplarına göre indirim yap, filtrede de görünsün", "bu ay ciro ne?"); bilgisayardaki yapay zekâ modeli panelde ne yapılabiliyorsa yapar, sorulara veritabanına bakarak cevap verir. **İnternet gerekmez.** Sadece Süper Admin.
 
-- **Panel modu:** kod yazılmaz; kampanya, müşteri bilgisi, yazı, ayar, filtre/özellik, fiyat, kategori, sayfa… eklenir / değiştirilir. Her değişiklik **Geçmiş**'ten geri alınır.
-- **Kod modu (deneysel, sadece Admin):** panelin yapamadığı istekler için kod dosyalarını değiştirir; önce geçici bir kopyada derleyip dener, dosyaları yedekler.
+- **Panel modu (sohbet):** kod yazılmaz; 52 işlem: araç ekle / düzenle / sil / bakıma al, toplu fiyat, kampanya, müşteri bilgisi, yazı, ayar, filtre/özellik, kategori, marka, şube, ek hizmet, sayfa, yardım penceresi soruları, hazır yanıtlar, rezervasyon onayla / reddet / iptal, kara liste, yetki, hesap dondurma. Ciro, rezervasyonlar, müsait araçlar, müşteriler, ödemeler gibi sorulara gerçek verilerden cevap verir. Önceki mesajları hatırlar ("bunu %20 yap").
+- **Hatasızsa hemen uygular**; silme, toplu fiyat, rezervasyon ve kullanıcı işlemlerinde kartları gösterip onayınızı bekler. Her değişiklik cevabın altındaki **Geri al** ile (ya da **Geçmiş**'ten) geri alınır. Model bir adı yanlış yazarsa hatayı görüp kendisi düzeltir (en çok 2 kez).
+- **Model:** bilgisayara sığan en büyüğü kendiliğinden seçilir (32 GB RAM + 8 GB ekran kartında Qwen3.6-35B, 16 GB'ta 9B, daha azında 4B).
+- **Kod modu (deneysel):** panelin yapamadığı istekler için kod dosyalarını değiştirir; **Otomatik hazırla** dosyaları bulur, değişikliği yazar, geçici bir kopyada derler, hata çıkarsa 3 kez kendisi düzeltir; uygulamadan önce farkı siz onaylarsınız, dosyalar yedeklenir.
 - Canlı sitede (Render) çalışmaz; laboratuvar / ev bilgisayarı içindir. Kurulum ve USB: **[yapay-zeka/BENI-OKU.md](yapay-zeka/BENI-OKU.md)**.
+- Testler: `tests/AracKiralama.Tests/YapayZekaIslemTestleri.cs` (her işlem uygulanır ve geri alınır, model gerekmez) · `tests/uctan-uca/yapay-zeka-tam.mjs` (gerçek modelle 52 senaryo; örnek verilerle, geçici veri klasöründe çalıştırın: `DATA_DIR`).
 
 ---
 

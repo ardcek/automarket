@@ -8,7 +8,7 @@
 //   data-otomatik-gonder="genis-ekran" → aynısı, ama sadece geniş ekranda (telefonda "Gönder" butonu beklenir)
 //   data-tarih-cifti            → içindeki [data-tarih-baslangic] / [data-tarih-bitis] kutularını eşler
 //   data-bs-toggle="tooltip"    → fareyle üstüne gelince açıklama
-//   data-demo="e-posta"         → giriş sayfasında e-postayı doldurur
+//   data-demo="e-posta"         → giriş sayfasında e-postayı doldurur (data-demo-sifre varsa şifreyi de: USB kurulumu)
 //   data-gorsel-onizle="#id"    → dosya seçilince resmi önizler
 //   data-ikon-onizle="#id"      → ikon adı yazılınca ikonu gösterir
 //   data-sifre-goster           → (şifre kutusunun yanındaki buton) şifreyi göster / gizle
@@ -98,7 +98,9 @@ document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(e => new bootstr
 // ---- Giriş sayfası demo hesap butonları ----
 document.querySelectorAll("[data-demo]").forEach(buton => buton.addEventListener("click", () => {
     document.getElementById("Eposta").value = buton.dataset.demo;
-    document.getElementById("Sifre").focus();
+    const sifre = document.getElementById("Sifre");
+    if (buton.dataset.demoSifre) { sifre.value = buton.dataset.demoSifre; sifre.form.querySelector("button:not([type=button])")?.focus(); }
+    else sifre.focus();
 }));
 
 // ---- Görsel önizleme ----
